@@ -23,7 +23,7 @@ window.Pages.modstore = {
         </div>
         <div class="toolbar-right">
           <select id="ms-instance">
-            <option value="">${t('modstore.selectInstanceFirst')}</option>
+            <option value="">${t('modstore.selectProfile')}</option>
             ${instances.map(i => `<option value="${i.id}">${escapeHtml(i.name)}</option>`).join('')}
           </select>
         </div>

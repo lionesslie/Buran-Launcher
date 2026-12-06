@@ -97,7 +97,6 @@ window.Pages.settings = {
         </div>
       </div>
 
-      <button class="btn" id="s-save">${t('profiles.save')}</button>
     `;
 
     // --- Otomatik güncelleme ---
@@ -148,6 +147,40 @@ window.Pages.settings = {
       await window.buran.updater.install();
     };
 
+    let saveTimer = null;
+    let saveQueue = Promise.resolve();
+    const saveSettings = () => {
+      clearTimeout(saveTimer);
+      const patch = {
+        ramMin: parseInt(el.querySelector('#s-ram-min').value, 10),
+        ramMax: parseInt(el.querySelector('#s-ram-max').value, 10),
+        javaPath: el.querySelector('#s-java-path').value,
+        extraArgs: el.querySelector('#s-extra-args').value,
+        launchBehavior: el.querySelector('#s-launch-behavior').value,
+        startOnBoot: el.querySelector('#s-start-boot').checked,
+        minimizeToTray: el.querySelector('#s-tray').checked,
+        backgroundEnabled: el.querySelector('#s-bg-enabled').checked,
+        discordPresenceEnabled: el.querySelector('#s-discord').checked
+      };
+      saveQueue = saveQueue.then(() => window.buran.settings.set(patch)).then(() => {
+        window.updateStatusBar?.();
+      }).catch(err => showToast(t('toast.genericError', { error: err.message }), 'error'));
+      return saveQueue;
+    };
+    const queueSettingsSave = () => {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveSettings, 350);
+    };
+    ['#s-ram-min', '#s-ram-max', '#s-java-path', '#s-extra-args'].forEach(selector => {
+      const input = el.querySelector(selector);
+      input.addEventListener('input', queueSettingsSave);
+      input.addEventListener('change', saveSettings);
+      input.addEventListener('blur', saveSettings);
+    });
+    ['#s-launch-behavior', '#s-start-boot', '#s-tray', '#s-discord'].forEach(selector => {
+      el.querySelector(selector).addEventListener('change', saveSettings);
+    });
+
     el.querySelector('#s-lang').onchange = async (e) => {
       await changeLang(e.target.value);
       window.renderApp();
@@ -155,12 +188,12 @@ window.Pages.settings = {
 
     el.querySelector('#s-java-auto').onclick = async () => {
       const javaPath = await window.buran.java.detect();
-      if (javaPath) el.querySelector('#s-java-path').value = javaPath;
+      if (javaPath) { el.querySelector('#s-java-path').value = javaPath; await saveSettings(); }
       else showToast(t('toast.genericError', { error: 'Java bulunamadı' }), 'error');
     };
     el.querySelector('#s-java-browse').onclick = async () => {
       const p = await window.buran.java.browse();
-      if (p) el.querySelector('#s-java-path').value = p;
+      if (p) { el.querySelector('#s-java-path').value = p; await saveSettings(); }
     };
     el.querySelectorAll('[data-java-dl]').forEach(btn => {
       btn.onclick = async () => {
@@ -171,6 +204,7 @@ window.Pages.settings = {
           const result = await window.buran.java.download(majorVersion);
           const javaPath = typeof result === 'string' ? result : result.path;
           el.querySelector('#s-java-path').value = javaPath;
+          await saveSettings();
           showToast(result && result.cached ? t('toast.javaAlreadyInstalled', { major: majorVersion }) : t('toast.javaDownloaded'), 'success');
         } catch (err) {
           showToast(t('toast.genericError', { error: err.message }), 'error');
@@ -198,21 +232,5 @@ window.Pages.settings = {
       await window.applyBackground();
     };
 
-    el.querySelector('#s-save').onclick = async () => {
-      const patch = {
-        ramMin: parseInt(el.querySelector('#s-ram-min').value, 10),
-        ramMax: parseInt(el.querySelector('#s-ram-max').value, 10),
-        javaPath: el.querySelector('#s-java-path').value,
-        extraArgs: el.querySelector('#s-extra-args').value,
-        launchBehavior: el.querySelector('#s-launch-behavior').value,
-        startOnBoot: el.querySelector('#s-start-boot').checked,
-        minimizeToTray: el.querySelector('#s-tray').checked,
-        backgroundEnabled: el.querySelector('#s-bg-enabled').checked,
-        discordPresenceEnabled: el.querySelector('#s-discord').checked
-      };
-      await window.buran.settings.set(patch);
-      window.updateStatusBar?.();
-      showToast(t('toast.settingsSaved'), 'success');
-    };
   }
 };

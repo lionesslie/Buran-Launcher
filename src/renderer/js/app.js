@@ -100,20 +100,11 @@ async function updateRamDisplay() {
   const el = document.getElementById('status-ram-text');
   if (!el) return;
   try {
-    const memory = await window.buran.system.memory();
-    const total = Number(memory.total) || 0;
-    const used = Number(memory.used) || 0;
-    const percent = total > 0 ? Math.round((used / total) * 100) : 0;
-    el.textContent = `${t('status.ram')}: ${formatGigabytes(used)} / ${formatGigabytes(total)} GB (%${percent})`;
+    const settings = await window.buran.app.status();
+    const allocatedMb = Number(settings.ramMax) || 4096;
+    el.textContent = `${t('status.ram')}: ${(allocatedMb / 1024).toFixed(1)} GB`;
   } catch (err) {
-    // Sistem bilgisi alınamazsa ayarlardaki tahsis değerine düş
-    try {
-      const s = await window.buran.app.status();
-      const ramMax = Number(s.ramMax) || 4096;
-      el.textContent = `${t('status.ram')}: ${(ramMax / 1024).toFixed(0)} GB`;
-    } catch (err2) {
-      el.textContent = `${t('status.ram')}: —`;
-    }
+    el.textContent = `${t('status.ram')}: —`;
   }
 }
 

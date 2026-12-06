@@ -22,7 +22,7 @@ window.Pages.resources = {
         </div>
         <div class="toolbar-right">
           <select id="rs-instance">
-            <option value="">${t('modstore.selectInstanceFirst')}</option>
+            <option value="">${t('modstore.selectProfile')}</option>
             ${instances.map(i => `<option value="${i.id}">${escapeHtml(i.name)}</option>`).join('')}
           </select>
         </div>

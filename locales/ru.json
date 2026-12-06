@@ -122,7 +122,8 @@
     "enable": "Включить",
     "disable": "Отключить",
     "remove": "Удалить",
-    "updateAvailable": "Доступно обновление: {version}"
+    "updateAvailable": "Доступно обновление: {version}",
+    "selectProfile": "Выберите профиль"
   },
   "installedMods": {
     "title": "Установленные моды"
@@ -244,7 +245,7 @@
     "backgroundChoose": "Изменить фон",
     "backgroundReset": "Сбросить по умолчанию",
     "discordPresence": "Включить Discord Rich Presence",
-    "discordPresenceHint": "При включении в вашем профиле Discord будет видно, в какой профиль вы играете. Для работы нужен запущенный Discord.",
+    "discordPresenceHint": "В Discord будет отображаться профиль, версия Minecraft и режим игры. Адрес сервера не передаётся. Изменение применяется сразу; приложение Discord должно быть запущено.",
     "extraArgs": "Дополнительные аргументы игры",
     "launchBehavior": "Launcher при запуске игры",
     "launchBehaviorOptions": {

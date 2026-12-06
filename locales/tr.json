@@ -122,7 +122,8 @@
     "enable": "Etkinleştir",
     "disable": "Devre Dışı Bırak",
     "remove": "Kaldır",
-    "updateAvailable": "Güncelleme mevcut: {version}"
+    "updateAvailable": "Güncelleme mevcut: {version}",
+    "selectProfile": "Profil Seç"
   },
   "installedMods": {
     "title": "Yüklü Modlar"
@@ -244,7 +245,7 @@
     "backgroundChoose": "Arkaplanı Değiştir",
     "backgroundReset": "Varsayılana Döndür",
     "discordPresence": "Discord Rich Presence'i etkinleştir",
-    "discordPresenceHint": "Açıkken Discord profilinizde hangi profili oynadığınız gösterilir. Çalışması için Discord masaüstü uygulamasının açık olması gerekir.",
+    "discordPresenceHint": "Açıkken Discord profilinizde oynadığınız profil, Minecraft sürümü ve oyun modu görünür. Sunucu adresiniz paylaşılmaz. Değişiklik anında uygulanır; Discord masaüstü uygulaması açık olmalıdır.",
     "extraArgs": "Ek Oyun Argümanları",
     "launchBehavior": "Oyun Başlarken Launcher",
     "launchBehaviorOptions": {

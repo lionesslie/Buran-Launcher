@@ -23,13 +23,14 @@ struct PresenceBase {
     mc_version: String,
     loader: String,
     connection: Connection,
+    started_at: i64,
 }
 
 #[derive(Clone, PartialEq)]
 enum Connection {
     Menu,
     Singleplayer,
-    Server(String),
+    Multiplayer,
 }
 
 fn notify(level: &str, message: &str) {
@@ -122,18 +123,21 @@ fn loader_label(loader: &str) -> Option<&'static str> {
 }
 
 fn connection_label(conn: &Connection, lang: &str) -> String {
-    let (menu, single, server_prefix) = match lang {
-        "ru" => ("В меню", "Одиночная игра", "Сервер: "),
-        _ => ("Menüde", "Tek oyunculu", "Sunucu: "),
+    let (menu, single, multiplayer) = match lang {
+        "ru" => ("В меню", "Одиночная игра", "Сетевая игра"),
+        _ => ("Menüde", "Tek oyunculu", "Çok oyunculu"),
     };
     match conn {
         Connection::Menu => menu.to_string(),
         Connection::Singleplayer => single.to_string(),
-        Connection::Server(host) => format!("{server_prefix}{host}"),
+        Connection::Multiplayer => multiplayer.to_string(),
     }
 }
 
 fn push_activity(app: &AppHandle) {
+    if !is_enabled(app) {
+        return;
+    }
     let base = {
         let guard = presence_slot().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         guard.clone()
@@ -167,7 +171,7 @@ fn push_activity(app: &AppHandle) {
         .details(&details)
         .state(&state)
         .assets(assets)
-        .timestamps(Timestamps::new().start(chrono::Utc::now().timestamp()));
+        .timestamps(Timestamps::new().start(base.started_at));
     let summary = format!("{} ({}, {})", base.instance_name, base.mc_version, state);
     let mut slot = client_slot().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some(client) = slot.as_mut() {
@@ -188,9 +192,6 @@ pub fn set_playing(instance_name: &str, mc_version: &str, loader: &str) {
     let Some(app) = APP_HANDLE.get() else {
         return;
     };
-    if !is_enabled(app) {
-        return;
-    }
     {
         let mut guard = presence_slot().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         *guard = Some(PresenceBase {
@@ -198,25 +199,24 @@ pub fn set_playing(instance_name: &str, mc_version: &str, loader: &str) {
             mc_version: mc_version.to_string(),
             loader: loader.to_string(),
             connection: Connection::Menu,
+            started_at: chrono::Utc::now().timestamp(),
         });
     }
     push_activity(app);
 }
 
 /// Oyun çıktısındaki bağlantı satırlarını izleyip Discord durumunu günceller.
-/// Sunucuya bağlanınca sunucu adı, tek oyunculu dünyaya girince "Tek oyunculu",
-/// menüye dönünce "Menüde" gösterilir.
+/// Çok oyunculu adresleri paylaşmadan oyun modunu gösterir.
 pub fn handle_game_log(line: &str) {
     let Some(marker) = line.find("]: ") else {
         return;
     };
     let message = &line[marker + 3..];
     let next = if let Some(rest) = message.strip_prefix("Connecting to ") {
-        let host = rest.split(',').next().unwrap_or(rest).trim();
-        if host.is_empty() {
+        if rest.trim().is_empty() {
             return;
         }
-        Connection::Server(host.chars().take(64).collect())
+        Connection::Multiplayer
     } else if message.contains("Starting integrated minecraft server version") {
         Connection::Singleplayer
     } else if message.contains("Disconnected from server")
@@ -241,6 +241,27 @@ pub fn handle_game_log(line: &str) {
     if changed {
         if let Some(app) = APP_HANDLE.get() {
             push_activity(app);
+        }
+    }
+}
+
+pub fn refresh_presence(enabled: bool) {
+    let Some(app) = APP_HANDLE.get() else {
+        return;
+    };
+    if enabled {
+        if presence_slot().lock().unwrap_or_else(|poisoned| poisoned.into_inner()).is_some() {
+            push_activity(app);
+        }
+        return;
+    }
+
+    let mut slot = client_slot().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(client) = slot.as_mut() {
+        if let Err(err) = client.clear_activity() {
+            notify("warn", &format!("Durum kaldırılamadı: {err}"));
+        } else {
+            notify("info", "Rich Presence kapatıldı.");
         }
     }
 }

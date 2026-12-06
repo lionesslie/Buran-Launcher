@@ -715,7 +715,13 @@ pub async fn buran_invoke(
         "settings:get" => Ok(store.settings()),
         "settings:set" => {
             let patch = arg(&args, 0);
+            let previous_discord_enabled = store.get_setting_bool("discordPresenceEnabled", true);
             let updated = store.update_settings(&patch);
+            if let Some(enabled) = patch.get("discordPresenceEnabled").and_then(Value::as_bool) {
+                if enabled != previous_discord_enabled {
+                    crate::discord::refresh_presence(enabled);
+                }
+            }
             let start_on_boot = updated
                 .get("startOnBoot")
                 .and_then(Value::as_bool)

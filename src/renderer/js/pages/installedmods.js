@@ -12,7 +12,7 @@ window.Pages.installedmods = {
       <div class="toolbar">
         <div class="toolbar-left">
           <select id="im-instance" style="min-width:220px;">
-            <option value="">${t('modstore.selectInstanceFirst')}</option>
+            <option value="">${t('modstore.selectProfile')}</option>
             ${instances.map(i => `<option value="${i.id}">${escapeHtml(i.name)}</option>`).join('')}
           </select>
         </div>

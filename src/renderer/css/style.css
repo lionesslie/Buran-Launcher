@@ -87,7 +87,7 @@ input, select, button, textarea { font-family: inherit; }
 
 /* ============ Titlebar ============ */
 .titlebar {
-  height: 44px;
+  height: 36px;
   display: flex;
   align-items: center;
   padding: 0 8px 0 16px;
@@ -99,8 +99,8 @@ input, select, button, textarea { font-family: inherit; }
 .titlebar-controls { display: flex; gap: 4px; -webkit-app-region: no-drag; }
 
 .win-btn {
-  width: 40px;
-  height: 34px;
+  width: 36px;
+  height: 30px;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -117,7 +117,7 @@ input, select, button, textarea { font-family: inherit; }
 /* ============ Shell ============ */
 .app-shell {
   display: flex;
-  height: calc(100% - 84px);
+  height: calc(100% - 68px);
 }
 
 /* ============ Sidebar ============ */
@@ -293,13 +293,13 @@ input, select, button, textarea { font-family: inherit; }
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 22px 26px 30px;
+  padding: 12px;
   /* İçerik alanı gövdeden bir tık açık; boş/kalınan anlarda "siyah" görünmesin */
   background: #0B0C0D;
   /* Üst kenarları yumuşak; gösterişli değil, ince bir geçiş */
   border-radius: 18px 18px 0 0;
-  /* Kaydırma çubuğu çıksa da gitsin de sağ taraf kaymasın/yanıp sönmesin */
-  scrollbar-gutter: stable;
+  /* Kenar boşlukları dengeli kalsın; kaydırma alanı ekstra sağ pay oluşturmasın. */
+  scrollbar-gutter: auto;
 }
 .page { display: none; }
 .page.active {
@@ -489,9 +489,13 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 3px rgba(196, 200, 204, .18);
 }
 select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 180px;
+  padding-right: 34px;
   cursor: pointer;
   background-image: linear-gradient(45deg, transparent 50%, var(--text-low) 50%), linear-gradient(135deg, var(--text-low) 50%, transparent 50%);
-  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
   background-size: 5px 5px;
   background-repeat: no-repeat;
 }
@@ -1099,9 +1103,9 @@ input[type=checkbox]:checked::after { transform: translateX(18px); background: #
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
-  gap: 16px;
-  margin-top: 16px;
-  align-items: start;
+  gap: 12px;
+  margin-top: 12px;
+  align-items: stretch;
 }
 .home-card { padding: 16px; }
 
@@ -1408,11 +1412,11 @@ input[type=checkbox]:checked::after { transform: translateX(18px); background: #
 
 /* ============ Status bar ============ */
 .status-bar {
-  height: 40px;
+  height: 32px;
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 0 18px;
+  gap: 14px;
+  padding: 0 14px;
   background: var(--bg-sidebar);
   border-top: 1px solid var(--border);
   font-size: 12px;
@@ -1474,8 +1478,25 @@ input[type=checkbox]:checked::after { transform: translateX(18px); background: #
   .sidebar-account { padding: 8px 6px; flex-direction: column; gap: 6px; }
   .account-meta { display: none; }
   .account-chevron { display: none; }
-  .content { padding: 18px 16px 24px; }
+  .content { padding: 12px; }
   .hero { height: 300px; }
   .hero-content { padding: 0 26px; }
   .hero-logo { width: 250px; }
+}
+
+
+/* Ana sayfadaki boş sürüm paneli dengeli ve kolay anlaşılır tut. */
+#page-home #home-versions:has(.news-empty) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 20px 12px;
+}
+#page-home #home-versions:has(.news-empty) .news-empty { text-align: center; }
+#page-home #home-versions:has(.news-empty) .version-row-create {
+  width: min(100%, 260px);
+  justify-content: center;
+  margin-top: 0;
 }
