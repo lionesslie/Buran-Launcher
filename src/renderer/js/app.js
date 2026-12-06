@@ -210,6 +210,9 @@ function launchStatusText(status) {
 async function bootstrap() {
   renderStaticIcons();
   await initI18n();
+  const initialSettings = await window.buran.settings.get();
+  window.setSnowfallEnabled?.(initialSettings.snowfallEnabled !== false);
+  window.setSnowfallSpeed?.(initialSettings.snowfallSpeed || 'normal');
   applyStaticI18n();
   renderStaticIcons();
 

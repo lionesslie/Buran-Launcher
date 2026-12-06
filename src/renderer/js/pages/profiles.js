@@ -238,7 +238,7 @@ window.Pages.profiles = {
     }
 
     versionTypeSelect.onchange = async () => {
-      versionSelect.innerHTML = `<option>${t('common.loading')}</option>`;
+      versionSelect.innerHTML = `<option>…</option>`;
       const versions = await window.buran.versions.list(versionTypeSelect.value);
       versionSelect.innerHTML = versions.map(v => `<option value="${v.id}">${v.id}</option>`).join('');
     };
@@ -249,7 +249,7 @@ window.Pages.profiles = {
       loaderVersionField.style.display = 'block';
       loaderVersionField.innerHTML = `
         <label>${t('profiles.loaderVersionLabel')}</label>
-        <select id="f-loader-version" style="width:100%;"><option>${t('common.loading')}</option></select>
+        <select id="f-loader-version" style="width:100%;"><option>…</option></select>
       `;
       const selectEl = loaderVersionField.querySelector('#f-loader-version');
       try {

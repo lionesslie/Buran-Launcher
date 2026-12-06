@@ -25,32 +25,51 @@ pub fn get_platform_info() -> Result<(String, String), String> {
 }
 
 pub fn detect_system_java() -> Option<String> {
+    let mut candidates = Vec::new();
+    if let Ok(home) = std::env::var("JAVA_HOME") {
+        if !home.trim().is_empty() {
+            candidates.push(home);
+        }
+    }
+
     let mut command = if cfg!(windows) {
         let mut cmd = Command::new("where");
         cmd.arg("java");
         cmd
     } else {
         let mut cmd = Command::new("which");
-        cmd.arg("java");
+        cmd.arg("-a").arg("java");
         cmd
     };
-
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000);
     }
-
-    let output = command.output().ok()?;
-    if !output.status.success() {
-        return None;
+    if let Ok(output) = command.output() {
+        if output.status.success() {
+            candidates.extend(String::from_utf8_lossy(&output.stdout).lines().map(|line| line.trim().to_string()));
+        }
     }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    stdout
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .map(ToString::to_string)
+
+    candidates.into_iter().find_map(|candidate| {
+        let executable = resolve_java_executable(Path::new(&candidate))?;
+        detect_java_major(&executable).map(|_| executable.to_string_lossy().to_string())
+    })
+}
+
+/// Resolves either a Java executable, JDK root, or its `bin` directory to java(.exe).
+pub fn resolve_java_executable(path: &Path) -> Option<PathBuf> {
+    let raw = path.to_string_lossy();
+    let cleaned = raw.trim().trim_matches('"');
+    let path = Path::new(cleaned);
+    if path.is_file() {
+        return Some(path.to_path_buf());
+    }
+    let executable = if cfg!(windows) { "java.exe" } else { "java" };
+    [path.join("bin").join(executable), path.join(executable)]
+        .into_iter()
+        .find(|candidate| candidate.is_file())
 }
 
 pub fn required_java_version_for_mc(mc_version: &str) -> u32 {
@@ -78,14 +97,7 @@ pub fn required_java_version_for_mc(mc_version: &str) -> u32 {
 /// çıktısından). Yol klasörse bin/java(.exe)'ye dönülür; sürüm okunamazsa None.
 /// Eski biçim ("1.8.0_392") için ikinci sayı (8) döner.
 pub fn detect_java_major(java_path: &Path) -> Option<u32> {
-    let exe = if java_path.is_file() {
-        java_path.to_path_buf()
-    } else {
-        java_executable(java_path)
-    };
-    if !exe.exists() {
-        return None;
-    }
+    let exe = resolve_java_executable(java_path)?;
     let mut command = Command::new(&exe);
     command.arg("-version");
     #[cfg(windows)]

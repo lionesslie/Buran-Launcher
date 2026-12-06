@@ -123,10 +123,15 @@
     "disable": "Devre Dışı Bırak",
     "remove": "Kaldır",
     "updateAvailable": "Güncelleme mevcut: {version}",
-    "selectProfile": "Profil Seç"
+    "selectProfile": "Profil Seç",
+    "selectVersion": "Sürüm seç",
+    "recommendedVersion": "Önerilen sürüm",
+    "loadingVersions": "Sürümler yükleniyor…",
+    "versionLoadFailed": "Sürümler alınamadı"
   },
   "installedMods": {
-    "title": "Yüklü Modlar"
+    "title": "Yüklü Modlar",
+    "searchPlaceholder": "Yüklü modlarda ara…"
   },
   "serverhost": {
     "title": "Sunucu Barındırma",
@@ -254,7 +259,13 @@
       "close": "Kapansın"
     },
     "startOnBoot": "Sistem başlangıcında aç",
-    "minimizeToTray": "Kapatma yerine sistem tepsisine küçült"
+    "minimizeToTray": "Kapatma yerine sistem tepsisine küçült",
+    "snowfall": "Kar efektini göster",
+    "snowfallHint": "Kar yalnızca kış aylarında yağar; altta yavaşça birikir ve zamanla erir. Üç farklı hız katmanı vardır.",
+    "snowfallSpeed": "Kar hızı",
+    "snowfallSlow": "Yavaş",
+    "snowfallNormal": "Normal",
+    "snowfallFast": "Hızlı"
   },
   "log": {
     "title": "Günlük",

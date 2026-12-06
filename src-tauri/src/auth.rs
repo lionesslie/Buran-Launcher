@@ -159,15 +159,23 @@ pub fn list_accounts(store: &Store) -> Value {
 }
 
 pub fn get_active_account(store: &Store) -> Value {
-    let Some(id) = store.get_string("activeAccountId") else {
-        return Value::Null;
-    };
-    store
-        .array("accounts")
-        .into_iter()
-        .find(|account| account.get("id").and_then(Value::as_str) == Some(id.as_str()))
-        .map(|account| safe_account(&account))
-        .unwrap_or(Value::Null)
+    let accounts = store.array("accounts");
+    let active_id = store.get_string("activeAccountId");
+    let account = active_id
+        .as_deref()
+        .and_then(|id| accounts.iter().find(|account| account.get("id").and_then(Value::as_str) == Some(id)))
+        .or_else(|| accounts.first());
+
+    if let Some(account) = account {
+        if let Some(id) = account.get("id").and_then(Value::as_str) {
+            if active_id.as_deref() != Some(id) {
+                store.set_active_account(Some(id.to_string()));
+            }
+        }
+        safe_account(account)
+    } else {
+        Value::Null
+    }
 }
 
 pub fn add_offline_account(store: &Store, username: &str) -> Result<Value, String> {

@@ -20,6 +20,8 @@ fn defaults() -> Value {
             "startOnBoot": false,
             "minimizeToTray": true,
             "backgroundEnabled": true,
+            "snowfallEnabled": true,
+            "snowfallSpeed": "normal",
             "backgroundPath": null,
             "discordPresenceEnabled": true
         },

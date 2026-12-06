@@ -33,8 +33,8 @@ window.Pages.accounts = {
     list.querySelectorAll('[data-setactive]').forEach(btn => {
       btn.onclick = async () => {
         await window.buran.accounts.setActive(btn.getAttribute('data-setactive'));
-        this.render();
-        window.updateTitlebarAccount();
+        await this.render();
+        await window.updateSidebarAccount();
       };
     });
     list.querySelectorAll('[data-remove]').forEach(btn => {
@@ -42,8 +42,8 @@ window.Pages.accounts = {
         const ok = await confirmDialog(btn.closest('.mod-row').querySelector('.mod-row-title').textContent);
         if (!ok) return;
         await window.buran.accounts.remove(btn.getAttribute('data-remove'));
-        this.render();
-        window.updateTitlebarAccount();
+        await this.render();
+        await window.updateSidebarAccount();
       };
     });
 
@@ -55,8 +55,8 @@ window.Pages.accounts = {
       try {
         await window.buran.accounts.loginMicrosoft();
         showToast(t('toast.loginSuccess'), 'success');
-        this.render();
-        window.updateTitlebarAccount();
+        await this.render();
+        await window.updateSidebarAccount();
       } catch (err) {
         // Asıl hata mesajı gösterilir (önceden jenerik mesaj hatayı gizliyordu)
         showToast(`${t('toast.loginFailed')}: ${err.message}`, 'error', 7000);
@@ -86,8 +86,8 @@ window.Pages.accounts = {
           await window.buran.accounts.addOffline(username);
           closeModal();
           showToast(t('toast.loginSuccess'), 'success');
-          this.render();
-          window.updateTitlebarAccount();
+          await this.render();
+          await window.updateSidebarAccount();
         } catch (err) {
           showToast(t('toast.genericError', { error: err.message }), 'error');
         }

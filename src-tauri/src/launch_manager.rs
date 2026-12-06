@@ -919,9 +919,17 @@ pub async fn launch_instance(
         .to_string();
     if !configured.trim().is_empty() {
         match java_manager::detect_java_major(std::path::Path::new(&configured)) {
-            Some(major) if major == required_major => java_path = configured.clone(),
-            // Sürümü okunamayan yola yalnız gerçekten varsa güven.
-            None if std::path::Path::new(&configured).exists() => java_path = configured.clone(),
+            Some(major) if major == required_major => {
+                if let Some(executable) = java_manager::resolve_java_executable(std::path::Path::new(&configured)) {
+                    java_path = executable.to_string_lossy().to_string();
+                }
+            }
+            // Sürümü okunamayan yola yalnız çalışan bir Java dosyası varsa güven.
+            None => {
+                if let Some(executable) = java_manager::resolve_java_executable(std::path::Path::new(&configured)) {
+                    java_path = executable.to_string_lossy().to_string();
+                }
+            }
             _ => {}
         }
     }
@@ -1013,7 +1021,9 @@ pub async fn launch_instance(
                         .unwrap_or("")
                         .to_string();
                     if !configured.trim().is_empty() {
-                        configured
+                        java_manager::resolve_java_executable(std::path::Path::new(&configured))
+                            .map(|path| path.to_string_lossy().to_string())
+                            .unwrap_or_default()
                     } else if let Some(system) = java_manager::detect_system_java() {
                         system
                     } else {

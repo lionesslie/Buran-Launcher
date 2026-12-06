@@ -1,6 +1,6 @@
 // Paylaşılan yükleniyor spinner'ı: "Yükleniyor..." yazısı yerine kullanılır.
 function loadingHTML(label) {
-  return `<div class="spinner-wrap"><div class="spinner"></div><span>${label || t('common.loading')}</span></div>`;
+  return `<div class="spinner-wrap" role="status" aria-label="${escapeHtml(label || t('common.loading'))}"><div class="spinner"></div></div>`;
 }
 
 function showToast(message, type = 'info', timeoutMs = 4000) {

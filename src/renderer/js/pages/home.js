@@ -59,7 +59,7 @@ window.Pages.home = {
             <span class="home-card-title">${t('home.newsTitle')}</span>
           </div>
           <div class="home-news-list" id="home-news">
-            <div class="news-empty">${t('common.loading')}</div>
+            ${loadingHTML()}
           </div>
         </div>
       </div>

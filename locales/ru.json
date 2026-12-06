@@ -123,10 +123,15 @@
     "disable": "Отключить",
     "remove": "Удалить",
     "updateAvailable": "Доступно обновление: {version}",
-    "selectProfile": "Выберите профиль"
+    "selectProfile": "Выберите профиль",
+    "selectVersion": "Выбрать версию",
+    "recommendedVersion": "Рекомендуемая версия",
+    "loadingVersions": "Загрузка версий…",
+    "versionLoadFailed": "Не удалось загрузить версии"
   },
   "installedMods": {
-    "title": "Установленные моды"
+    "title": "Установленные моды",
+    "searchPlaceholder": "Поиск установленных модов…"
   },
   "serverhost": {
     "title": "Хостинг сервера",
@@ -254,7 +259,13 @@
       "close": "Закрыть"
     },
     "startOnBoot": "Запускать при старте системы",
-    "minimizeToTray": "Сворачивать в трей вместо закрытия"
+    "minimizeToTray": "Сворачивать в трей вместо закрытия",
+    "snowfall": "Показывать снег",
+    "snowfallHint": "Снег идёт только зимой, медленно накапливается внизу и постепенно тает. Есть три скорости снегопада.",
+    "snowfallSpeed": "Скорость снега",
+    "snowfallSlow": "Медленно",
+    "snowfallNormal": "Обычно",
+    "snowfallFast": "Быстро"
   },
   "log": {
     "title": "Журнал",

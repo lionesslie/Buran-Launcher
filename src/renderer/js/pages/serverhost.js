@@ -169,7 +169,7 @@ window.Pages.serverhost = {
           <span>${t('serverhost.eulaLabel')} <a href="#" id="sf-eula-link" style="color:var(--accent);">${t('serverhost.eulaLink')}</a></span>
         </label>
       </div>
-      <div id="sf-progress" class="subtle" style="display:none; margin-bottom:10px;"></div>
+      <div id="sf-progress" class="sr-only" style="display:none; margin-bottom:10px;"></div>
       <div class="modal-actions">
         <button class="btn secondary" id="sf-cancel">${t('profiles.cancel')}</button>
         <button class="btn" id="sf-submit" disabled>${t('serverhost.create')}</button>
@@ -193,7 +193,7 @@ window.Pages.serverhost = {
     eulaCheckbox.onchange = () => { submitBtn.disabled = !eulaCheckbox.checked; };
 
     versionTypeSelect.onchange = async () => {
-      versionSelect.innerHTML = `<option>${t('common.loading')}</option>`;
+      versionSelect.innerHTML = `<option>…</option>`;
       const versions = await window.buran.versions.list(versionTypeSelect.value);
       versionSelect.innerHTML = versions.map(v => `<option value="${v.id}">${v.id}</option>`).join('');
     };
@@ -205,7 +205,7 @@ window.Pages.serverhost = {
       if (loader === 'paper') {
         loaderVersionField.style.display = 'none';
         loaderVersionField.innerHTML = '';
-        versionSelect.innerHTML = `<option>${t('common.loading')}</option>`;
+        versionSelect.innerHTML = `<option>…</option>`;
         const paperVersions = await window.buran.loader.paperVersions();
         versionSelect.innerHTML = paperVersions
           .map(v => `<option value="${v.version}">${v.version}</option>`)
@@ -220,7 +220,7 @@ window.Pages.serverhost = {
       lastLoader = loader;
       if (loader === 'vanilla') { loaderVersionField.style.display = 'none'; return; }
       loaderVersionField.style.display = 'block';
-      loaderVersionSelect.innerHTML = `<option>${t('common.loading')}</option>`;
+      loaderVersionSelect.innerHTML = `<option>…</option>`;
       try {
         let versions;
         if (loader === 'fabric' || loader === 'quilt') {

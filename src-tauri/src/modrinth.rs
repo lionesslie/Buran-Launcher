@@ -222,6 +222,7 @@ where
         version_id.map(ToString::to_string),
     ));
     let mut installed_projects: HashSet<String> = HashSet::new();
+    let mut resolved_project_ids: HashSet<String> = HashSet::new();
 
     while let Some((id_or_slug, requested_version)) = queue.pop_front() {
         if installed_projects.contains(&id_or_slug) {
@@ -235,6 +236,9 @@ where
             .and_then(Value::as_str)
             .unwrap_or(&id_or_slug)
             .to_string();
+        if !resolved_project_ids.insert(project_id.clone()) {
+            continue;
+        }
 
         if let Some(already) = meta.get(&project_id) {
             if let Some(filename) = already.get("filename").and_then(Value::as_str) {
@@ -277,14 +281,13 @@ where
                 if dependency.get("dependency_type").and_then(Value::as_str) != Some("required") {
                     continue;
                 }
-                if let Some(dep_project) = dependency.get("project_id").and_then(Value::as_str) {
-                    if !installed_projects.contains(dep_project) {
+                let dep_project = dependency.get("project_id").and_then(Value::as_str);
+                let dep_version = dependency.get("version_id").and_then(Value::as_str);
+                if let Some(dependency_key) = dep_project.or(dep_version) {
+                    if !installed_projects.contains(dependency_key) {
                         queue.push_back((
-                            dep_project.to_string(),
-                            dependency
-                                .get("version_id")
-                                .and_then(Value::as_str)
-                                .map(ToString::to_string),
+                            dependency_key.to_string(),
+                            dep_version.map(ToString::to_string),
                         ));
                     }
                 }

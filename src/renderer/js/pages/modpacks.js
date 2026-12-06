@@ -13,11 +13,10 @@ window.Pages.modpacks = {
         <button class="btn secondary" id="mp-install-file">.mrpack ${t('modpacks.install')}</button>
       </div>
       <div id="mp-progress" class="card" style="display:none; margin-bottom:16px;">
-        <div id="mp-progress-text" class="subtle" style="margin-bottom:8px;"></div>
+        <div id="mp-progress-text" class="sr-only" style="margin-bottom:8px;"></div>
         <div class="progress-bar"><div class="progress-bar-fill" id="mp-progress-fill" style="width:0%;"></div></div>
       </div>
       <div class="grid" id="mp-results"></div>
-      <p class="subtle" id="mp-loading-more" style="text-align:center; padding:12px; display:none;">${t('common.loading')}</p>
     `;
 
     const queryInput = el.querySelector('#mp-query');
@@ -64,7 +63,6 @@ window.Pages.modpacks = {
     const state = this._searchState;
     if (!state || state.loading || !state.hasMore) return;
     state.loading = true;
-    document.getElementById('mp-loading-more').style.display = 'block';
     try {
       const data = await window.buran.modrinth.searchModpacks({ query: state.query, offset: state.offset, limit: state.limit });
       const results = document.getElementById('mp-results');
@@ -75,7 +73,6 @@ window.Pages.modpacks = {
       state.hasMore = false;
     } finally {
       state.loading = false;
-      document.getElementById('mp-loading-more').style.display = 'none';
     }
   },
 
@@ -112,7 +109,7 @@ window.Pages.modpacks = {
   async openVersionModal(projectId, title) {
     const box = openModal(`
       <h2>${escapeHtml(title)}</h2>
-      <p class="subtle" style="margin-bottom:14px;">${t('common.loading')}</p>
+      ${loadingHTML()}
     `);
 
     let versions;

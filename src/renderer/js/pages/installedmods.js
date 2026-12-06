@@ -2,6 +2,8 @@ window.Pages = window.Pages || {};
 
 window.Pages.installedmods = {
   selectedInstanceId: null,
+  allMods: [],
+  updateMap: {},
 
   async render() {
     const el = document.getElementById('page-installedmods');
@@ -11,6 +13,7 @@ window.Pages.installedmods = {
       <h1 class="page-title">${t('installedMods.title')}</h1>
       <div class="toolbar">
         <div class="toolbar-left">
+          <input type="search" id="im-search" placeholder="${t('installedMods.searchPlaceholder')}" style="width:240px;" />
           <select id="im-instance" style="min-width:220px;">
             <option value="">${t('modstore.selectProfile')}</option>
             ${instances.map(i => `<option value="${i.id}">${escapeHtml(i.name)}</option>`).join('')}
@@ -25,17 +28,27 @@ window.Pages.installedmods = {
 
     const instanceSelect = el.querySelector('#im-instance');
     const checkBtn = el.querySelector('#im-check-updates');
+    const searchInput = el.querySelector('#im-search');
+    searchInput.oninput = () => this.draw(this.allMods, this.updateMap);
     instanceSelect.value = this.selectedInstanceId || '';
 
     const load = async () => {
       this.selectedInstanceId = instanceSelect.value || null;
       checkBtn.disabled = !this.selectedInstanceId;
       if (!this.selectedInstanceId) {
+        this.allMods = [];
+        this.updateMap = {};
         document.getElementById('im-list').innerHTML = `<p class="subtle">${t('modstore.selectInstanceFirst')}</p>`;
         return;
       }
-      const mods = await window.buran.modrinth.listInstalled(this.selectedInstanceId);
-      this.draw(mods, {});
+      try {
+        this.allMods = await window.buran.modrinth.listInstalled(this.selectedInstanceId);
+        this.updateMap = {};
+        this.draw(this.allMods, this.updateMap);
+      } catch (err) {
+        document.getElementById('im-list').innerHTML = '';
+        showToast(t('toast.genericError', { error: err.message }), 'error');
+      }
     };
 
     instanceSelect.onchange = load;
@@ -47,7 +60,9 @@ window.Pages.installedmods = {
         const updates = await window.buran.modrinth.checkUpdates(this.selectedInstanceId);
         const updateMap = {};
         updates.forEach(u => { updateMap[u.projectId] = u; });
-        this.draw(mods, updateMap);
+        this.allMods = mods;
+        this.updateMap = updateMap;
+        this.draw(this.allMods, this.updateMap);
         if (!updates.length) showToast(t('modstore.upToDate'), 'success');
       } catch (err) {
         showToast(t('toast.genericError', { error: err.message }), 'error');
@@ -63,7 +78,15 @@ window.Pages.installedmods = {
       list.innerHTML = `<p class="subtle">${t('modstore.noResults')}</p>`;
       return;
     }
-    list.innerHTML = mods.map((m, i) => {
+    const query = document.getElementById('im-search')?.value.trim().toLocaleLowerCase() || '';
+    const visibleMods = query ? mods.filter(mod =>
+      [mod.title, mod.versionNumber, mod.filename].some(value => String(value || '').toLocaleLowerCase().includes(query))
+    ) : mods;
+    if (!visibleMods.length) {
+      list.innerHTML = `<p class="subtle">${t('modstore.noResults')}</p>`;
+      return;
+    }
+    list.innerHTML = visibleMods.map((m, i) => {
       const update = m.projectId ? updateMap[m.projectId] : null;
       return `
         <div class="mod-row" style="animation-delay:${Math.min(i * 30, 300)}ms">
@@ -85,8 +108,9 @@ window.Pages.installedmods = {
         try {
           await window.buran.modrinth.updateMod(window.Pages.installedmods.selectedInstanceId, btn.getAttribute('data-update'));
           showToast(t('toast.modUpdated'), 'success');
-          const mods = await window.buran.modrinth.listInstalled(window.Pages.installedmods.selectedInstanceId);
-          window.Pages.installedmods.draw(mods, {});
+          const page = window.Pages.installedmods;
+          page.allMods = await window.buran.modrinth.listInstalled(page.selectedInstanceId);
+          page.draw(page.allMods, page.updateMap);
         } catch (err) {
           btn.disabled = false;
           showToast(t('toast.downloadError', { error: err.message }), 'error');
@@ -98,8 +122,9 @@ window.Pages.installedmods = {
         const enabled = btn.getAttribute('data-enabled') === 'true';
         try {
           await window.buran.modrinth.toggleMod(window.Pages.installedmods.selectedInstanceId, btn.getAttribute('data-toggle'), !enabled);
-          const mods = await window.buran.modrinth.listInstalled(window.Pages.installedmods.selectedInstanceId);
-          window.Pages.installedmods.draw(mods, {});
+          const page = window.Pages.installedmods;
+          page.allMods = await window.buran.modrinth.listInstalled(page.selectedInstanceId);
+          page.draw(page.allMods, page.updateMap);
         } catch (err) {
           showToast(t('toast.genericError', { error: err.message }), 'error');
         }
@@ -110,8 +135,9 @@ window.Pages.installedmods = {
         try {
           await window.buran.modrinth.removeMod(window.Pages.installedmods.selectedInstanceId, btn.getAttribute('data-remove'));
           showToast(t('toast.modRemoved'), 'success');
-          const mods = await window.buran.modrinth.listInstalled(window.Pages.installedmods.selectedInstanceId);
-          window.Pages.installedmods.draw(mods, {});
+          const page = window.Pages.installedmods;
+          page.allMods = await window.buran.modrinth.listInstalled(page.selectedInstanceId);
+          page.draw(page.allMods, page.updateMap);
         } catch (err) {
           showToast(t('toast.genericError', { error: err.message }), 'error');
         }

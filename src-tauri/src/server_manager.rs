@@ -246,7 +246,8 @@ where
                     .get("javaPath")
                     .and_then(Value::as_str)
                     .filter(|path| !path.trim().is_empty())
-                    .map(ToString::to_string)
+                    .and_then(|path| java_manager::resolve_java_executable(Path::new(path)))
+                    .map(|path| path.to_string_lossy().to_string())
                     .or_else(java_manager::detect_system_java)
                     .or_else(|| {
                         java_manager::find_cached_java(
@@ -433,7 +434,8 @@ pub async fn start_server(
         .get("javaPath")
         .and_then(Value::as_str)
         .filter(|path| !path.trim().is_empty())
-        .map(ToString::to_string)
+        .and_then(|path| java_manager::resolve_java_executable(Path::new(path)))
+        .map(|path| path.to_string_lossy().to_string())
         .or_else(java_manager::detect_system_java)
         .or_else(|| {
             java_manager::find_cached_java(

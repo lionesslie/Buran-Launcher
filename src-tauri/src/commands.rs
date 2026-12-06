@@ -65,18 +65,17 @@ fn probe_java_version(exe: &std::path::Path) -> Option<String> {
 
 /// Ayarlardaki yol → kurulu (cache'lenmiş) JDK → sistem Java'sı sırasıyla
 /// kullanılabilir bir java çalıştırılabilir dosyası bulur.
+fn configured_java_executable(store: &Store) -> Option<String> {
+    let configured = store.get_setting_string("javaPath")?;
+    java_manager::resolve_java_executable(std::path::Path::new(&configured))
+        .map(|path| path.to_string_lossy().to_string())
+}
+
 fn resolve_java_candidates(store: &Store, paths: &AppPaths) -> Vec<std::path::PathBuf> {
     let java_exe = if cfg!(windows) { "java.exe" } else { "java" };
     let mut candidates: Vec<std::path::PathBuf> = Vec::new();
-    let configured = store.get_setting_string("javaPath").unwrap_or_default();
-    if !configured.is_empty() {
-        let path = std::path::PathBuf::from(&configured);
-        if path.is_file() {
-            candidates.push(path);
-        } else {
-            candidates.push(path.join("bin").join(java_exe));
-            candidates.push(path.join(java_exe));
-        }
+    if let Some(path) = configured_java_executable(store) {
+        candidates.push(std::path::PathBuf::from(path));
     }
     if let Ok(entries) = std::fs::read_dir(paths.java_root()) {
         let mut dirs: Vec<std::path::PathBuf> = entries
@@ -137,9 +136,7 @@ async fn install_loader_after_import(
             let _ = loader_manager::install_quilt(paths, app, mc_version, loader_version).await?;
         }
         "forge" | "neoforge" => {
-            let java_path = store
-                .get_setting_string("javaPath")
-                .filter(|path| !path.trim().is_empty())
+            let java_path = configured_java_executable(store)
                 .or_else(java_manager::detect_system_java)
                 .or_else(|| {
                     java_manager::find_cached_java(
@@ -238,9 +235,7 @@ pub async fn buran_invoke(
                         .map(Value::String)
                 }
                 "forge" | "neoforge" => {
-                    let java_path = store
-                        .get_setting_string("javaPath")
-                        .filter(|path| !path.trim().is_empty())
+                    let java_path = configured_java_executable(&store)
                         .or_else(java_manager::detect_system_java)
                         .or_else(|| {
                             java_manager::find_cached_java(
@@ -634,7 +629,10 @@ pub async fn buran_invoke(
                 return Ok(Value::Null);
             };
             let path = file.into_path().map_err(|err| err.to_string())?;
-            Ok(Value::String(path.to_string_lossy().to_string()))
+            let executable = java_manager::resolve_java_executable(&path)
+                .filter(|path| java_manager::detect_java_major(path).is_some())
+                .ok_or_else(|| "Java çalıştırılabilir dosyasını (java.exe) seçin".to_string())?;
+            Ok(Value::String(executable.to_string_lossy().to_string()))
         }
         "java:download" => {
             let major = arg(&args, 0).as_u64().unwrap_or(21) as u32;

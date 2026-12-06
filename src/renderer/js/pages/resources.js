@@ -29,7 +29,6 @@ window.Pages.resources = {
       </div>
       <p class="subtle" style="margin:-8px 0 16px;">${t('resources.autoVersionHint')}</p>
       <div id="rs-results"></div>
-      <p class="subtle" id="rs-loading-more" style="text-align:center; padding:12px; display:none;">${t('common.loading')}</p>
     `;
 
     const queryInput = el.querySelector('#rs-query');
@@ -98,7 +97,6 @@ window.Pages.resources = {
     const state = this._searchState;
     if (!state || state.loading || !state.hasMore) return;
     state.loading = true;
-    document.getElementById('rs-loading-more').style.display = 'block';
     try {
       const data = await window.buran.modrinth.searchContent({ ...state });
       const results = document.getElementById('rs-results');
@@ -109,7 +107,6 @@ window.Pages.resources = {
       state.hasMore = false;
     } finally {
       state.loading = false;
-      document.getElementById('rs-loading-more').style.display = 'none';
     }
   },
 

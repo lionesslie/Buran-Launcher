@@ -4,6 +4,7 @@ window.Pages.modstore = {
   selectedInstanceId: null,
   _scrollHandler: null,
   _searchState: null,
+  _versionCache: new Map(),
 
   async render() {
     const el = document.getElementById('page-modstore');
@@ -29,7 +30,6 @@ window.Pages.modstore = {
         </div>
       </div>
       <div id="ms-results"></div>
-      <p class="subtle" id="ms-loading-more" style="text-align:center; padding:12px; display:none;">${t('common.loading')}</p>
     `;
 
     const results = el.querySelector('#ms-results');
@@ -93,7 +93,6 @@ window.Pages.modstore = {
     const state = this._searchState;
     if (!state || state.loading || !state.hasMore) return;
     state.loading = true;
-    document.getElementById('ms-loading-more').style.display = 'block';
     try {
       const data = await window.buran.modrinth.search({ ...state, offset: state.offset });
       const results = document.getElementById('ms-results');
@@ -104,7 +103,6 @@ window.Pages.modstore = {
       state.hasMore = false;
     } finally {
       state.loading = false;
-      document.getElementById('ms-loading-more').style.display = 'none';
     }
   },
 
@@ -128,21 +126,35 @@ window.Pages.modstore = {
         <span class="badge">${h.downloads ? h.downloads.toLocaleString() : 0} ${t('modstore.downloads')}</span>
         ${isInstalled
           ? `<span class="badge success">${t('modstore.installed')}</span>`
-          : `<button class="btn" data-install="${projectId}">${t('modstore.install')}</button>`}
+          : `<div class="mod-install-actions">
+              <select class="mod-version-select" data-version-for="${projectId}" aria-label="${t('modstore.selectVersion')}" title="${t('modstore.selectVersion')}">
+                <option value="">${t('modstore.recommendedVersion')}</option>
+              </select>
+              <button class="btn" data-install="${projectId}">${t('modstore.install')}</button>
+            </div>`}
       </div>
     `;
     }).join('');
 
     while (frag.firstChild) container.appendChild(frag.firstChild);
 
+    container.querySelectorAll('[data-version-for]').forEach(select => {
+      select.onfocus = () => this.loadVersionsForProject(select, select.getAttribute('data-version-for'));
+    });
+
+    if (this.selectedInstanceId) void this.preloadVersions(container);
+
     container.querySelectorAll('[data-install]').forEach(btn => {
       btn.onclick = async () => {
         if (!this.selectedInstanceId) { showToast(t('modstore.selectInstanceFirst'), 'error'); return; }
         const projectId = btn.getAttribute('data-install');
+        const versionSelect = btn.closest('.mod-row').querySelector('[data-version-for]');
+        const versionId = versionSelect && versionSelect.value ? versionSelect.value : null;
         btn.disabled = true;
         btn.textContent = '...';
+        if (versionSelect) versionSelect.disabled = true;
         try {
-          await window.buran.modrinth.installMod(projectId, this.selectedInstanceId, null);
+          await window.buran.modrinth.installMod(projectId, this.selectedInstanceId, versionId);
           btn.textContent = t('modstore.installed');
           btn.classList.add('secondary');
           if (this._searchState) this._searchState.installedProjectIds.add(projectId);
@@ -150,12 +162,58 @@ window.Pages.modstore = {
         } catch (err) {
           btn.disabled = false;
           btn.textContent = t('modstore.install');
+          if (versionSelect) versionSelect.disabled = false;
           showToast(t('toast.downloadError', { error: err.message }), 'error');
         }
       };
     });
-  }
-};
+  },
+
+  async preloadVersions(container) {
+    const selects = Array.from(container.querySelectorAll('[data-version-for]'))
+      .filter(select => select.dataset.loaded !== 'true');
+    for (let i = 0; i < selects.length; i += 4) {
+      await Promise.all(selects.slice(i, i + 4).map(select =>
+        this.loadVersionsForProject(select, select.getAttribute('data-version-for'))
+      ));
+    }
+  },
+
+  async loadVersionsForProject(select, projectId) {
+    if (select.dataset.loaded === 'true' || select.dataset.loading === 'true') return;
+    const state = this._searchState || {};
+    const cacheKey = `${projectId}:${state.loader || ''}:${state.gameVersion || ''}`;
+    select.dataset.loading = 'true';
+    select.disabled = true;
+    select.innerHTML = `<option value="">…</option>`;
+    try {
+      let versions = this._versionCache.get(cacheKey);
+      if (!versions) {
+        versions = await window.buran.modrinth.getVersions(projectId, {
+          loader: state.loader || undefined,
+          gameVersion: state.gameVersion || undefined
+        });
+        if (!Array.isArray(versions)) versions = [];
+        this._versionCache.set(cacheKey, versions);
+      }
+      const options = versions.map(version => {
+        const id = version.id;
+        if (!id) return '';
+        const label = version.version_number || version.name || id;
+        const gameVersions = Array.isArray(version.game_versions) ? version.game_versions.join(', ') : '';
+        return `<option value="${escapeHtml(id)}">${escapeHtml(label)}${gameVersions ? ` · ${escapeHtml(gameVersions)}` : ''}</option>`;
+      }).filter(Boolean);
+      select.innerHTML = `<option value="">${t('modstore.recommendedVersion')}</option>${options.join('')}`;
+      select.dataset.loaded = 'true';
+    } catch (err) {
+      select.innerHTML = `<option value="">${t('modstore.versionLoadFailed')}</option>`;
+      select.dataset.loaded = 'false';
+    } finally {
+      select.disabled = false;
+      delete select.dataset.loading;
+    }
+  },
+ };
 
 function debounce(fn, ms) {
   let timer;

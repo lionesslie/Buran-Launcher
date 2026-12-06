@@ -86,6 +86,19 @@ window.Pages.settings = {
         <p class="subtle" style="margin:8px 0 0;">${t('settings.discordPresenceHint')}</p>
       </div>
 
+      <div class="card snowfall-setting-card" style="margin-bottom:16px;">
+        <label style="display:flex; align-items:center; gap:8px; margin:0;">
+          <input type="checkbox" id="s-snowfall" ${settings.snowfallEnabled !== false ? 'checked' : ''} ${window.isSnowfallSeason?.() ? '' : 'disabled'} /> ${t('settings.snowfall')}
+        </label>
+        <p class="subtle" style="margin:8px 0 0;">${t('settings.snowfallHint')}</p>
+        <label for="s-snowfall-speed" style="display:block; margin-top:12px;">${t('settings.snowfallSpeed')}</label>
+        <select id="s-snowfall-speed" style="margin-top:6px;">
+          <option value="slow" ${settings.snowfallSpeed === 'slow' ? 'selected' : ''}>${t('settings.snowfallSlow')}</option>
+          <option value="normal" ${!settings.snowfallSpeed || settings.snowfallSpeed === 'normal' ? 'selected' : ''}>${t('settings.snowfallNormal')}</option>
+          <option value="fast" ${settings.snowfallSpeed === 'fast' ? 'selected' : ''}>${t('settings.snowfallFast')}</option>
+        </select>
+      </div>
+
       <div class="card" style="margin-bottom:16px;">
         <label>${t('settings.background')}</label>
         <label style="display:flex; align-items:center; gap:8px; margin:8px 0;">
@@ -160,7 +173,9 @@ window.Pages.settings = {
         startOnBoot: el.querySelector('#s-start-boot').checked,
         minimizeToTray: el.querySelector('#s-tray').checked,
         backgroundEnabled: el.querySelector('#s-bg-enabled').checked,
-        discordPresenceEnabled: el.querySelector('#s-discord').checked
+        discordPresenceEnabled: el.querySelector('#s-discord').checked,
+        snowfallEnabled: el.querySelector('#s-snowfall').checked,
+        snowfallSpeed: el.querySelector('#s-snowfall-speed').value
       };
       saveQueue = saveQueue.then(() => window.buran.settings.set(patch)).then(() => {
         window.updateStatusBar?.();
@@ -177,8 +192,14 @@ window.Pages.settings = {
       input.addEventListener('change', saveSettings);
       input.addEventListener('blur', saveSettings);
     });
-    ['#s-launch-behavior', '#s-start-boot', '#s-tray', '#s-discord'].forEach(selector => {
+    ['#s-launch-behavior', '#s-start-boot', '#s-tray', '#s-discord', '#s-snowfall'].forEach(selector => {
       el.querySelector(selector).addEventListener('change', saveSettings);
+    });
+
+    el.querySelector('#s-snowfall').addEventListener('change', e => window.setSnowfallEnabled?.(e.target.checked));
+    el.querySelector('#s-snowfall-speed').addEventListener('change', e => {
+      window.setSnowfallSpeed?.(e.target.value);
+      saveSettings();
     });
 
     el.querySelector('#s-lang').onchange = async (e) => {
