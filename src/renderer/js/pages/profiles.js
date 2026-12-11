@@ -24,7 +24,7 @@ window.Pages.profiles = {
     el.querySelector('#profiles-import').onclick = async () => {
       try {
         const result = await window.buran.instances.import();
-        if (result) { showToast(t('toast.profileCreated'), 'success'); this.render(); }
+        if (result) { window.rememberSelectedProfile?.(result.id); showToast(t('toast.profileCreated'), 'success'); this.render(); }
       } catch (err) { showToast(t('toast.genericError', { error: err.message }), 'error'); }
     };
   },
@@ -74,7 +74,8 @@ window.Pages.profiles = {
             return;
           }
           if (action === 'duplicate') {
-            await window.buran.instances.duplicate(id);
+            const copy = await window.buran.instances.duplicate(id);
+            window.rememberSelectedProfile?.(copy.id);
             showToast(t('toast.profileCreated'), 'success');
             return this.render();
           }
@@ -99,6 +100,7 @@ window.Pages.profiles = {
 
   async playInstance(id) {
     try {
+      window.rememberSelectedProfile?.(id);
       showToast(t('toast.launchStarted'));
       document.getElementById('log-panel').classList.add('open');
       window.runningInstances.add(id);
@@ -127,17 +129,23 @@ window.Pages.profiles = {
   },
 
   async openCreateModal() {
-    const versionType = 'release';
-    const versions = await window.buran.versions.list(versionType);
-    const box = openModal(this.formHtml({ versions, versionType }));
+    const settings = await window.buran.settings.get();
+    const enabled = Object.entries(settings.versionTypes || { release: true }).filter(([, on]) => on).map(([type]) => type);
+    if (!enabled.length) enabled.push('release');
+    const lists = await Promise.all(enabled.map(type => window.buran.versions.list(type)));
+    const versions = lists.flat();
+    const box = openModal(this.formHtml({ versions, instance: null }));
     this.bindForm(box, null);
   },
 
   async openEditModal(id) {
     const instance = (await window.buran.instances.list()).find(i => i.id === id);
-    const versionType = instance.versionType || 'release';
-    const versions = await window.buran.versions.list(versionType);
-    const box = openModal(this.formHtml({ versions, versionType, instance }));
+    const settings = await window.buran.settings.get();
+    const enabled = Object.entries(settings.versionTypes || { release: true }).filter(([, on]) => on).map(([type]) => type);
+    if (!enabled.includes(instance.versionType || 'release')) enabled.push(instance.versionType || 'release');
+    const lists = await Promise.all(enabled.map(type => window.buran.versions.list(type)));
+    const versions = lists.flat();
+    const box = openModal(this.formHtml({ versions, instance }));
     this.bindForm(box, instance);
   },
 
@@ -159,17 +167,9 @@ window.Pages.profiles = {
       </div>
       <div class="field">
         <label>${t('profiles.versionLabel')}</label>
-        <div style="display:flex; gap:8px;">
-          <select id="f-version-type" style="width:140px;">
-            <option value="release" ${versionType === 'release' ? 'selected' : ''}>${t('profiles.versionType.release')}</option>
-            <option value="snapshot" ${versionType === 'snapshot' ? 'selected' : ''}>${t('profiles.versionType.snapshot')}</option>
-            <option value="old_beta" ${versionType === 'old_beta' ? 'selected' : ''}>${t('profiles.versionType.old_beta')}</option>
-            <option value="old_alpha" ${versionType === 'old_alpha' ? 'selected' : ''}>${t('profiles.versionType.old_alpha')}</option>
-          </select>
-          <select id="f-version" style="flex:1;">
-            ${versions.map(v => `<option value="${v.id}" ${instance && instance.version === v.id ? 'selected' : ''}>${v.id}</option>`).join('')}
-          </select>
-        </div>
+        <select id="f-version" style="width:100%;">
+          ${versions.map(v => `<option value="${v.id}" data-type="${v.type || 'release'}" ${instance && instance.version === v.id ? 'selected' : ''}>${v.id} · ${t(`profiles.versionType.${v.type || 'release'}`)}</option>`).join('')}
+        </select>
       </div>
       <div class="field">
         <label>${t('profiles.loaderLabel')}</label>
@@ -196,7 +196,7 @@ window.Pages.profiles = {
     const loaderSelect = box.querySelector('#f-loader');
     const loaderVersionField = box.querySelector('#loader-version-field');
     const versionSelect = box.querySelector('#f-version');
-    const versionTypeSelect = box.querySelector('#f-version-type');
+
 
     // Profil ikonu (yalnız düzenleme modunda)
     if (instance) {
@@ -236,12 +236,6 @@ window.Pages.profiles = {
         };
       }
     }
-
-    versionTypeSelect.onchange = async () => {
-      versionSelect.innerHTML = `<option>…</option>`;
-      const versions = await window.buran.versions.list(versionTypeSelect.value);
-      versionSelect.innerHTML = versions.map(v => `<option value="${v.id}">${v.id}</option>`).join('');
-    };
 
     async function refreshLoaderVersions() {
       const loader = loaderSelect.value;
@@ -317,11 +311,13 @@ window.Pages.profiles = {
           }
         }
 
-        const payload = { name, version, versionType: versionTypeSelect.value, loader, loaderVersion };
+        const versionType = versionSelect.selectedOptions[0]?.dataset.type || 'release';
+        const payload = { name, version, versionType, loader, loaderVersion };
         if (instance) {
           await window.buran.instances.update(instance.id, payload);
         } else {
-          await window.buran.instances.create(payload);
+          const created = await window.buran.instances.create(payload);
+          window.rememberSelectedProfile?.(created.id);
         }
 
         closeModal();

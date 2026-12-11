@@ -6,6 +6,7 @@ window.Pages.worlds = {
   async render() {
     const el = document.getElementById('page-worlds');
     const instances = await window.buran.instances.list();
+    this.selectedInstanceId = window.resolveSelectedProfile?.(instances, this.selectedInstanceId) || null;
 
     el.innerHTML = `
       <h1 class="page-title">${t('worlds.title')}</h1>
@@ -29,6 +30,7 @@ window.Pages.worlds = {
 
     const load = async () => {
       this.selectedInstanceId = instanceSelect.value || null;
+      window.rememberSelectedProfile?.(this.selectedInstanceId);
       importBtn.disabled = !this.selectedInstanceId;
       const results = document.getElementById('w-results');
       if (!this.selectedInstanceId) {

@@ -5,6 +5,36 @@ const PAGES = ['home', 'profiles', 'modstore', 'modpacks', 'installedmods', 'res
 // düğme durumunu belirlemek için home.js ve profiles.js tarafından okunur.
 window.runningInstances = new Set();
 
+window.rememberSelectedProfile = function (id) {
+  if (!id) return;
+  localStorage.setItem('buran.selectedInstance', id);
+  for (const page of ['modstore', 'installedmods', 'resources', 'worlds']) {
+    if (window.Pages?.[page]) window.Pages[page].selectedInstanceId = id;
+  }
+};
+
+window.resolveSelectedProfile = function (instances, currentId) {
+  const contains = id => id && instances.some(instance => instance.id === id);
+  const storedId = localStorage.getItem('buran.selectedInstance');
+  const savedId = contains(storedId) ? storedId : currentId;
+  if (contains(savedId)) return savedId;
+
+  const recentlyPlayed = [...instances]
+    .filter(instance => Number(instance.lastPlayed) > 0)
+    .sort((a, b) => Number(b.lastPlayed) - Number(a.lastPlayed))[0];
+  const newest = recentlyPlayed || [...instances]
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))[0];
+  if (newest) window.rememberSelectedProfile(newest.id);
+  return newest?.id || null;
+};
+
+window.applyVisualPreferences = async function () {
+  const settings = await window.buran.settings.get();
+  document.body.classList.toggle('compact-ui', !!settings.compactUi);
+  document.body.classList.toggle('hide-home-hero', settings.homeHeroEnabled === false);
+  document.body.classList.toggle('hide-home-news', settings.homeNewsEnabled === false);
+};
+
 function switchPage(name) {
   document.querySelectorAll('.sidebar-nav li').forEach(li => {
     li.classList.toggle('active', li.getAttribute('data-page') === name);
@@ -212,7 +242,8 @@ async function bootstrap() {
   await initI18n();
   const initialSettings = await window.buran.settings.get();
   window.setSnowfallEnabled?.(initialSettings.snowfallEnabled !== false);
-  window.setSnowfallSpeed?.(initialSettings.snowfallSpeed || 'normal');
+  await window.applyVisualPreferences?.();
+  window.setSnowfallSpeed?.(initialSettings.snowfallSpeed || 'normal', initialSettings.snowfallCustomSpeed || 75);
   applyStaticI18n();
   renderStaticIcons();
 
@@ -262,13 +293,7 @@ async function bootstrap() {
   // Modrinth indirmeleri (mod/kaynak paketi/shaderpack kurulumları)
   window.buran.modrinth.onProgress?.((payload) => {
     if (!payload || !payload.stage) return;
-    if (payload.stage === 'done' || payload.stage === 'error') {
-      window.setStatusBusy(null);
-    } else if (payload.name) {
-      window.setStatusBusy(`${t('status.downloading')}: ${payload.name}`);
-    } else {
-      window.setStatusBusy(t('status.downloading'));
-    }
+    window.DownloadQueue?.progress(payload, 'mod/resource');
   });
 
   // Loader kurulumları (Fabric/Quilt/Forge/NeoForge)
@@ -312,7 +337,7 @@ function installDragDrop() {
     activePage()?.classList.remove('drop-active');
     const paths = (event.payload && event.payload.paths) || [];
     if (!paths.length) return;
-    const current = document.querySelector('.sidebar-nav li.active')?.getAttribute('data-page');
+    const current = document.querySelector('.page.active')?.id.replace('page-', '') || document.querySelector('.sidebar-nav li.active')?.getAttribute('data-page');
     try {
       if (current === 'installedmods') {
         const instanceId = window.Pages.installedmods.selectedInstanceId;

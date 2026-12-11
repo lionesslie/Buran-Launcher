@@ -27,9 +27,9 @@ window.Pages.modpacks = {
     if (this._scrollHandler) contentEl.removeEventListener('scroll', this._scrollHandler);
     this._scrollHandler = debounce(() => {
       if (!document.getElementById('page-modpacks').classList.contains('active')) return;
-      const nearBottom = contentEl.scrollTop + contentEl.clientHeight >= contentEl.scrollHeight - 300;
+      const nearBottom = contentEl.scrollTop + contentEl.clientHeight >= contentEl.scrollHeight - 900;
       if (nearBottom) this.loadMore();
-    }, 150);
+    }, 80);
     contentEl.addEventListener('scroll', this._scrollHandler);
 
     this.freshSearch();
@@ -40,22 +40,26 @@ window.Pages.modpacks = {
   },
 
   async freshSearch() {
+    const generation = (this._searchGeneration || 0) + 1;
+    this._searchGeneration = generation;
     const el = document.getElementById('page-modpacks');
     const query = el.querySelector('#mp-query').value;
     const results = el.querySelector('#mp-results');
-
-    this._searchState = { query, offset: 0, limit: 20, hasMore: true, loading: false };
-
+    const state = { query, offset: 0, limit: 40, hasMore: true, loading: false };
+    this._searchState = state;
     results.innerHTML = loadingHTML();
     try {
-      const data = await window.buran.modrinth.searchModpacks({ query, offset: 0, limit: this._searchState.limit });
+      const data = await window.buran.modrinth.searchModpacks({ query, offset: 0, limit: state.limit });
+      if (generation !== this._searchGeneration || state !== this._searchState) return;
       results.innerHTML = '';
       this.appendResults(results, data.hits || []);
-      this._searchState.offset = (data.hits || []).length;
-      this._searchState.hasMore = (data.hits || []).length >= this._searchState.limit;
+      state.offset = (data.hits || []).length;
+      state.hasMore = state.offset >= state.limit;
+      this.prefetchIfNearBottom(state);
     } catch (err) {
+      if (generation !== this._searchGeneration) return;
       results.innerHTML = `<p class="subtle">${t('toast.genericError', { error: err.message })}</p>`;
-      this._searchState.hasMore = false;
+      state.hasMore = false;
     }
   },
 
@@ -65,6 +69,7 @@ window.Pages.modpacks = {
     state.loading = true;
     try {
       const data = await window.buran.modrinth.searchModpacks({ query: state.query, offset: state.offset, limit: state.limit });
+      if (state !== this._searchState) return;
       const results = document.getElementById('mp-results');
       this.appendResults(results, data.hits || []);
       state.offset += (data.hits || []).length;
@@ -73,7 +78,18 @@ window.Pages.modpacks = {
       state.hasMore = false;
     } finally {
       state.loading = false;
+      this.prefetchIfNearBottom(state);
     }
+  },
+
+  prefetchIfNearBottom(state) {
+    if (!state?.hasMore || state !== this._searchState) return;
+    requestAnimationFrame(() => {
+      const page = document.getElementById('page-modpacks');
+      const content = document.querySelector('.content');
+      if (!page?.classList.contains('active') || !content || state.loading) return;
+      if (content.scrollTop + content.clientHeight >= content.scrollHeight - 900) this.loadMore();
+    });
   },
 
   appendResults(container, hits) {
@@ -86,7 +102,7 @@ window.Pages.modpacks = {
       const projectId = h.project_id || h.slug;
       return `
       <div class="card" style="animation-delay:${Math.min(i * 35, 350)}ms">
-        <img class="mod-card-icon" src="${h.icon_url || ''}" onerror="this.style.display='none'" />
+        <img class="mod-card-icon clickable-project-cover" data-project-detail="${projectId}" data-project-title="${escapeHtml(h.title)}" src="${h.icon_url || ''}" onerror="this.style.display='none'" />
         <div class="instance-card-name">${escapeHtml(h.title)}</div>
         <div class="instance-card-meta">${(h.downloads || 0).toLocaleString()} ${t('modstore.downloads')}</div>
         <div class="mod-row-desc" style="white-space:normal; margin:8px 0;">${escapeHtml(h.description || '')}</div>
@@ -94,11 +110,13 @@ window.Pages.modpacks = {
       </div>
     `;
     }).join('');
-    while (frag.firstChild) container.appendChild(frag.firstChild);
+    const addedCards = [...frag.children];
+    container.append(...addedCards);
 
-    container.querySelectorAll('[data-install-modpack]').forEach(btn => {
+    addedCards.forEach(card => card.querySelectorAll('[data-project-detail]').forEach(image => image.addEventListener('click', () => window.Pages.modstore.openProjectDetails(image.dataset.projectDetail, image.dataset.projectTitle))));
+    addedCards.forEach(card => card.querySelectorAll('[data-install-modpack]').forEach(btn => {
       btn.onclick = () => this.openVersionModal(btn.getAttribute('data-install-modpack'), btn.getAttribute('data-title'));
-    });
+    }));
   },
 
   /**
@@ -158,7 +176,7 @@ window.Pages.modpacks = {
     box.querySelector('#mpv-confirm').onclick = () => {
       const versionId = box.querySelector('#mpv-select').value;
       closeModal();
-      this.runInstall(() => window.buran.modrinth.installModpackFromProject(projectId, versionId));
+      this.runInstall(() => window.buran.modrinth.installModpackFromProject(projectId, versionId), title);
     };
   },
 
@@ -167,7 +185,7 @@ window.Pages.modpacks = {
    * Hem ".mrpack dosyasından kur" hem "Modrinth projesinden kur" akışları
    * bu ortak fonksiyonu kullanır.
    */
-  runInstall(installFn) {
+  runInstall(installFn, downloadName = 'Modpack') {
     const progressCard = document.getElementById('mp-progress');
     const progressText = document.getElementById('mp-progress-text');
     const progressFill = document.getElementById('mp-progress-fill');
@@ -175,7 +193,9 @@ window.Pages.modpacks = {
     progressText.textContent = t('modpacks.step.manifest');
     progressFill.style.width = '5%';
 
+    const downloadId = window.DownloadQueue?.start({ name: downloadName, kind: 'modpack' });
     const offProgress = (p) => {
+      window.DownloadQueue?.progress(p, 'modpack', downloadId);
       const label = p.stage === 'manifest' ? t('modpacks.step.manifest')
         : p.stage === 'downloadingMods' ? t('modpacks.step.downloadingMods', { current: p.current, total: p.total })
         : p.stage === 'creatingInstance' ? t('modpacks.step.creatingInstance')
@@ -189,8 +209,10 @@ window.Pages.modpacks = {
     (async () => {
       try {
         const instance = await installFn();
-        if (instance) showToast(t('toast.profileCreated'), 'success');
+        if (instance) { window.rememberSelectedProfile?.(instance.id); showToast(t('toast.profileCreated'), 'success'); }
+        window.DownloadQueue?.finish(downloadId, 'done');
       } catch (err) {
+        window.DownloadQueue?.finish(downloadId, 'error');
         showToast(t('toast.downloadError', { error: err.message }), 'error');
       } finally {
         setTimeout(() => { progressCard.style.display = 'none'; }, 1200);

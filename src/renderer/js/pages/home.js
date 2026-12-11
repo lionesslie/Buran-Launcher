@@ -6,6 +6,7 @@ function selectedInstanceId() {
 }
 function setSelectedInstanceId(id) {
   localStorage.setItem('buran.selectedInstance', id);
+  window.rememberSelectedProfile?.(id);
 }
 
 window.Pages.home = {
@@ -15,11 +16,9 @@ window.Pages.home = {
     const account = await window.buran.accounts.getActive();
 
     // Seçili profil: kayıtlı id listede yoksa en son oynananı seç
-    let selected = instances.find(i => i.id === selectedInstanceId());
-    if (!selected && instances.length) {
-      selected = [...instances].sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0))[0];
-      setSelectedInstanceId(selected.id);
-    }
+    const preferredId = window.resolveSelectedProfile?.(instances, selectedInstanceId());
+    const selected = instances.find(i => i.id === preferredId) || null;
+    if (selected) setSelectedInstanceId(selected.id);
 
     el.innerHTML = `      <div class="hero">
         <div class="hero-bg" id="hero-bg"></div>

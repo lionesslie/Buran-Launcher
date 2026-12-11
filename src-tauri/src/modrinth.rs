@@ -6,6 +6,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::Read;
+use futures_util::StreamExt;
 use std::path::{Path, PathBuf};
 use zip::ZipArchive;
 
@@ -139,10 +140,27 @@ fn content_folder(project_type: &str) -> Result<&'static str, String> {
     }
 }
 
-async fn download_file(url: &str, destination: &Path, expected_sha1: Option<&str>) -> Result<(), String> {
-    let bytes = http::download_bytes(url)
-        .await
+async fn download_file<F>(url: &str, destination: &Path, expected_sha1: Option<&str>, on_progress: F) -> Result<(), String>
+where
+    F: Fn(u64, u64),
+{
+    let response = http::client().get(url).send().await
         .map_err(|err| format!("Dosya indirilemedi: {err} - {url}"))?;
+    if !response.status().is_success() {
+        return Err(format!("HTTP {} - {url}", response.status().as_u16()));
+    }
+    let total = response.content_length().unwrap_or(0);
+    let mut stream = response.bytes_stream();
+    let mut bytes = Vec::new();
+    let mut last_report = std::time::Instant::now();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|err| format!("Dosya okunamadı: {err}"))?;
+        bytes.extend_from_slice(&chunk);
+        if total > 0 && (last_report.elapsed() >= std::time::Duration::from_millis(120) || bytes.len() as u64 >= total) {
+            on_progress(bytes.len() as u64, total);
+            last_report = std::time::Instant::now();
+        }
+    }
     if let Some(expected) = expected_sha1 {
         let actual = http::sha1_hex(&bytes);
         if actual.to_lowercase() != expected.to_lowercase() {
@@ -262,7 +280,8 @@ where
             .ok_or_else(|| "Dosya indirme adresi bulunamadı".to_string())?;
         let sha1 = file.pointer("/hashes/sha1").and_then(Value::as_str);
         on_progress(json!({ "stage": "downloading", "name": filename }));
-        download_file(url, &mods_dir.join(&filename), sha1).await?;
+        let report = |current_bytes, total_bytes| on_progress(json!({ "stage": "downloading", "name": filename, "currentBytes": current_bytes, "totalBytes": total_bytes }));
+        download_file(url, &mods_dir.join(&filename), sha1, report).await?;
 
         meta.insert(
             project_id.clone(),
@@ -422,7 +441,8 @@ where
         .ok_or_else(|| "Dosya indirme adresi bulunamadı".to_string())?;
     let sha1 = file.pointer("/hashes/sha1").and_then(Value::as_str);
     on_progress(json!({ "stage": "downloading", "name": filename }));
-    download_file(url, &target_dir.join(&filename), sha1).await?;
+    let report = |current_bytes, total_bytes| on_progress(json!({ "stage": "downloading", "name": filename, "currentBytes": current_bytes, "totalBytes": total_bytes }));
+    download_file(url, &target_dir.join(&filename), sha1, report).await?;
 
     meta.insert(
         project_id.clone(),
@@ -645,18 +665,54 @@ pub async fn list_installed_content(
     let mut result = Vec::new();
     for entry in entries.flatten() {
         let filename = entry.file_name().to_string_lossy().to_string();
-        if !filename.ends_with(".zip") {
+        if !filename.ends_with(".zip") && !filename.ends_with(".zip.disabled") {
             continue;
         }
-        let matched = meta_by_filename.get(&filename);
+        let base_filename = filename.strip_suffix(".disabled").unwrap_or(&filename);
+        let matched = meta_by_filename.get(&filename).or_else(|| meta_by_filename.get(base_filename));
         result.push(json!({
             "filename": filename,
             "projectId": matched.and_then(|entry| entry.get("projectId")).cloned().unwrap_or(Value::Null),
             "title": matched.and_then(|entry| entry.get("title")).cloned().unwrap_or_else(|| json!(filename.trim_end_matches(".zip"))),
-            "versionNumber": matched.and_then(|entry| entry.get("versionNumber")).cloned().unwrap_or(Value::Null)
+            "versionNumber": matched.and_then(|entry| entry.get("versionNumber")).cloned().unwrap_or(Value::Null),
+            "enabled": !filename.ends_with(".disabled")
         }));
     }
     Ok(Value::Array(result))
+}
+
+pub fn toggle_content(
+    paths: &AppPaths,
+    instance_id: &str,
+    project_type: &str,
+    filename: &str,
+    enable: bool,
+) -> Result<(), String> {
+    let folder = content_folder(project_type)?;
+    let target_dir = paths.instance_dir(instance_id).join(folder);
+    let (source_name, target_name) = if enable {
+        let original = filename.strip_suffix(".disabled").ok_or_else(|| "İçerik zaten etkin".to_string())?;
+        (filename.to_string(), original.to_string())
+    } else {
+        if filename.ends_with(".disabled") { return Err("İçerik zaten devre dışı".to_string()); }
+        (filename.to_string(), format!("{filename}.disabled"))
+    };
+    let source = target_dir.join(&source_name);
+    let target = target_dir.join(&target_name);
+    if !crate::instance_manager::is_safe_child(&target_dir, &source) || !crate::instance_manager::is_safe_child(&target_dir, &target) {
+        return Err("Geçersiz içerik dosyası".to_string());
+    }
+    if target.exists() { return Err("Hedef içerik dosyası zaten mevcut".to_string()); }
+    fs::rename(&source, &target).map_err(|err| format!("İçerik durumu değiştirilemedi: {err}"))?;
+    let mut meta = load_meta(paths, instance_id, project_type);
+    for entry in meta.values_mut() {
+        if entry.get("filename").and_then(Value::as_str) == Some(filename) {
+            entry["filename"] = json!(target_name);
+            break;
+        }
+    }
+    save_meta(paths, instance_id, project_type, &meta);
+    Ok(())
 }
 
 pub fn remove_content(
@@ -840,7 +896,8 @@ where
     fs::create_dir_all(&tmp_dir).map_err(|err| format!("Geçici klasör oluşturulamadı: {err}"))?;
     let tmp_path = tmp_dir.join(format!("{}-{filename}", http::now_millis()));
     on_progress(json!({ "stage": "downloadingMods", "current": 0, "total": 1, "name": filename }));
-    download_file(url, &tmp_path, sha1).await?;
+    let report = |current_bytes, total_bytes| on_progress(json!({ "stage": "downloadingMods", "current": 0, "total": 1, "name": filename, "currentBytes": current_bytes, "totalBytes": total_bytes }));
+    download_file(url, &tmp_path, sha1, report).await?;
     let result = install_modpack_from_file(paths, store, &tmp_path, &on_progress).await;
     let _ = fs::remove_file(&tmp_path);
     result
@@ -933,7 +990,9 @@ where
             continue;
         }
         let sha1 = file.pointer("/hashes/sha1").and_then(Value::as_str);
-        download_file(url, &target, sha1).await?;
+        let filename = target.file_name().and_then(|name| name.to_str()).unwrap_or("modpack file").to_string();
+        let report = |current_bytes, total_bytes| on_progress(json!({ "stage": "downloadingMods", "current": index + 1, "total": total, "name": filename, "currentBytes": current_bytes, "totalBytes": total_bytes }));
+        download_file(url, &target, sha1, report).await?;
     }
 
     let overrides = extract_dir.join("overrides");

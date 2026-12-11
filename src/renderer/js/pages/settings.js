@@ -28,6 +28,15 @@ window.Pages.settings = {
         </div>
       </div>
 
+      <div class="card settings-version-types" style="margin-bottom:16px;">
+        <label>${t('settings.versionTypes')}</label>
+        <p class="subtle" style="margin:6px 0 10px;">${t('settings.versionTypesHint')}</p>
+        ${[['release','versionRelease'],['snapshot','versionSnapshot'],['old_beta','versionBeta'],['old_alpha','versionAlpha']].map(([key,label]) => `
+          <label style="display:inline-flex; align-items:center; gap:7px; margin:4px 18px 4px 0;">
+            <input type="checkbox" data-version-type="${key}" ${(settings.versionTypes || {release:true})[key] ? 'checked' : ''} /> ${t(`settings.${label}`)}
+          </label>`).join('')}
+      </div>
+
       <div class="card" style="margin-bottom:16px;">
         <label>${t('settings.ram')}</label>
         <div style="display:flex; gap:20px; margin-top:8px;">
@@ -96,7 +105,22 @@ window.Pages.settings = {
           <option value="slow" ${settings.snowfallSpeed === 'slow' ? 'selected' : ''}>${t('settings.snowfallSlow')}</option>
           <option value="normal" ${!settings.snowfallSpeed || settings.snowfallSpeed === 'normal' ? 'selected' : ''}>${t('settings.snowfallNormal')}</option>
           <option value="fast" ${settings.snowfallSpeed === 'fast' ? 'selected' : ''}>${t('settings.snowfallFast')}</option>
+          <option value="custom" ${settings.snowfallSpeed === 'custom' ? 'selected' : ''}>${t('settings.snowfallCustom')}</option>
         </select>
+        <div id="s-snowfall-custom-wrap" style="display:${settings.snowfallSpeed === 'custom' ? 'block' : 'none'}; margin-top:12px;">
+          <label for="s-snowfall-custom" style="display:block;">${t('settings.snowfallCustomSpeed')}</label>
+          <div style="display:flex; align-items:center; gap:12px; margin-top:6px;">
+            <input type="range" id="s-snowfall-custom-range" min="1" max="9999" value="${Math.max(1, Math.min(9999, Number(settings.snowfallCustomSpeed) || 75))}" style="flex:1;" />
+            <input type="number" id="s-snowfall-custom" min="1" max="9999" step="1" value="${Math.max(1, Math.min(9999, Number(settings.snowfallCustomSpeed) || 75))}" style="width:100px;" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card settings-appearance" style="margin-bottom:16px; display:flex; flex-direction:column; gap:10px;">
+        <label>${t('settings.appearance')}</label>
+        <label style="display:flex; align-items:center; gap:8px;"><input type="checkbox" id="s-compact-ui" ${settings.compactUi ? 'checked' : ''} /> ${t('settings.compactUi')}</label>
+        <label style="display:flex; align-items:center; gap:8px;"><input type="checkbox" id="s-home-hero" ${settings.homeHeroEnabled !== false ? 'checked' : ''} /> ${t('settings.homeHero')}</label>
+        <label style="display:flex; align-items:center; gap:8px;"><input type="checkbox" id="s-home-news" ${settings.homeNewsEnabled !== false ? 'checked' : ''} /> ${t('settings.homeNews')}</label>
       </div>
 
       <div class="card" style="margin-bottom:16px;">
@@ -175,7 +199,12 @@ window.Pages.settings = {
         backgroundEnabled: el.querySelector('#s-bg-enabled').checked,
         discordPresenceEnabled: el.querySelector('#s-discord').checked,
         snowfallEnabled: el.querySelector('#s-snowfall').checked,
-        snowfallSpeed: el.querySelector('#s-snowfall-speed').value
+        snowfallSpeed: el.querySelector('#s-snowfall-speed').value,
+        snowfallCustomSpeed: Math.max(1, Math.min(9999, parseInt(el.querySelector('#s-snowfall-custom').value, 10) || 75)),
+        compactUi: el.querySelector('#s-compact-ui').checked,
+        homeHeroEnabled: el.querySelector('#s-home-hero').checked,
+        homeNewsEnabled: el.querySelector('#s-home-news').checked,
+        versionTypes: Object.fromEntries([...el.querySelectorAll('[data-version-type]')].map(input => [input.dataset.versionType, input.checked])),
       };
       saveQueue = saveQueue.then(() => window.buran.settings.set(patch)).then(() => {
         window.updateStatusBar?.();
@@ -197,10 +226,43 @@ window.Pages.settings = {
     });
 
     el.querySelector('#s-snowfall').addEventListener('change', e => window.setSnowfallEnabled?.(e.target.checked));
-    el.querySelector('#s-snowfall-speed').addEventListener('change', e => {
-      window.setSnowfallSpeed?.(e.target.value);
+    const snowSpeedSelect = el.querySelector('#s-snowfall-speed');
+    const snowCustomInput = el.querySelector('#s-snowfall-custom');
+    const snowCustomRange = el.querySelector('#s-snowfall-custom-range');
+    const snowCustomWrap = el.querySelector('#s-snowfall-custom-wrap');
+    const applySnowSpeed = () => window.setSnowfallSpeed?.(snowSpeedSelect.value, snowCustomInput.value);
+    snowSpeedSelect.addEventListener('change', () => {
+      snowCustomWrap.style.display = snowSpeedSelect.value === 'custom' ? 'block' : 'none';
+      applySnowSpeed();
       saveSettings();
     });
+    const syncCustomSnowSpeed = (source) => {
+      const value = Math.max(1, Math.min(9999, parseInt(source.value, 10) || 1));
+      snowCustomInput.value = value;
+      snowCustomRange.value = value;
+      snowSpeedSelect.value = 'custom';
+      snowCustomWrap.style.display = 'block';
+      applySnowSpeed();
+    };
+    snowCustomRange.addEventListener('input', () => {
+      syncCustomSnowSpeed(snowCustomRange);
+      queueSettingsSave();
+    });
+    snowCustomInput.addEventListener('input', () => {
+      if (snowCustomInput.value === '') return;
+      syncCustomSnowSpeed(snowCustomInput);
+      queueSettingsSave();
+    });
+    snowCustomInput.addEventListener('change', () => {
+      syncCustomSnowSpeed(snowCustomInput);
+      saveSettings();
+    });
+    applySnowSpeed();
+    el.querySelectorAll('[data-version-type]').forEach(input => input.addEventListener('change', saveSettings));
+    ['#s-compact-ui', '#s-home-hero', '#s-home-news'].forEach(selector => el.querySelector(selector).addEventListener('change', async () => {
+      await saveSettings();
+      window.applyVisualPreferences?.();
+    }));
 
     el.querySelector('#s-lang').onchange = async (e) => {
       await changeLang(e.target.value);

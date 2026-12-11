@@ -127,11 +127,14 @@
     "selectVersion": "Sürüm seç",
     "recommendedVersion": "Önerilen sürüm",
     "loadingVersions": "Sürümler yükleniyor…",
-    "versionLoadFailed": "Sürümler alınamadı"
+    "versionLoadFailed": "Sürümler alınamadı",
+    "manageInstalled": "Yüklü Modlar",
+    "noDescription": "Açıklama bulunmuyor."
   },
   "installedMods": {
     "title": "Yüklü Modlar",
-    "searchPlaceholder": "Yüklü modlarda ara…"
+    "searchPlaceholder": "Yüklü modlarda ara…",
+    "backToStore": "Mod Mağazasına Dön"
   },
   "serverhost": {
     "title": "Sunucu Barındırma",
@@ -191,7 +194,10 @@
     "typeShader": "Shader",
     "searchPlaceholder": "Kaynak paketi veya shader ara...",
     "autoVersionHint": "Sürüm otomatik seçilir: her zaman profilin Minecraft sürümüyle uyumlu en güncel sürüm kurulur.",
-    "installedTitle": "Kurulu"
+    "installedTitle": "Kurulu",
+    "manageInstalled": "Yüklü İçerikleri Yönet",
+    "backToStore": "Mağazaya Dön",
+    "noInstalled": "Bu profilde bu türde yüklü içerik yok."
   },
   "modpacks": {
     "title": "Modpack'ler",
@@ -265,7 +271,28 @@
     "snowfallSpeed": "Kar hızı",
     "snowfallSlow": "Yavaş",
     "snowfallNormal": "Normal",
-    "snowfallFast": "Hızlı"
+    "snowfallFast": "Hızlı",
+    "versionTypes": "Minecraft sürüm türleri",
+    "versionTypesHint": "Profil oluşturma listesinde gösterilecek sürümleri seçin.",
+    "versionRelease": "Kararlı sürümler",
+    "versionSnapshot": "Snapshot",
+    "versionBeta": "Beta",
+    "versionAlpha": "Alpha",
+    "appearance": "Görünüm seçenekleri",
+    "compactUi": "Daha sıkı arayüz düzeni",
+    "homeHero": "Ana sayfa kapak alanını göster",
+    "homeNews": "Ana sayfa haberlerini göster",
+    "snowfallCustom": "Özel",
+    "snowfallCustomSpeed": "Özel kar hızı (1–9999)"
+  },
+  "downloads": {
+    "title": "İndirilenler",
+    "recent": "Son indirilenler",
+    "idle": "Şu anda indirme yok.",
+    "empty": "Henüz tamamlanan indirme yok.",
+    "unknown": "İndirme",
+    "done": "Tamamlandı",
+    "error": "Başarısız"
   },
   "log": {
     "title": "Günlük",

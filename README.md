@@ -13,7 +13,7 @@ Backend'i tamamen Rust/Tauri v2 olan Minecraft launcher. Electron tabanlı eski 
 
 ```bash
 npm install
-npm run
+npm run dev
 ```
 
 Uygulama verileri `%APPDATA%\com.buranlauncher.app` altında tutulur.

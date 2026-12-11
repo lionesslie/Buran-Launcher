@@ -127,11 +127,14 @@
     "selectVersion": "Выбрать версию",
     "recommendedVersion": "Рекомендуемая версия",
     "loadingVersions": "Загрузка версий…",
-    "versionLoadFailed": "Не удалось загрузить версии"
+    "versionLoadFailed": "Не удалось загрузить версии",
+    "manageInstalled": "Установленные моды",
+    "noDescription": "Описание отсутствует."
   },
   "installedMods": {
     "title": "Установленные моды",
-    "searchPlaceholder": "Поиск установленных модов…"
+    "searchPlaceholder": "Поиск установленных модов…",
+    "backToStore": "Вернуться в каталог модов"
   },
   "serverhost": {
     "title": "Хостинг сервера",
@@ -191,7 +194,10 @@
     "typeShader": "Шейдер",
     "searchPlaceholder": "Поиск ресурспака или шейдера...",
     "autoVersionHint": "Версия выбирается автоматически: всегда устанавливается последняя версия, совместимая с версией Minecraft профиля.",
-    "installedTitle": "Установлено"
+    "installedTitle": "Установлено",
+    "manageInstalled": "Управлять установленным",
+    "backToStore": "Вернуться в каталог",
+    "noInstalled": "В этом профиле нет установленного контента этого типа."
   },
   "modpacks": {
     "title": "Сборки",
@@ -265,7 +271,28 @@
     "snowfallSpeed": "Скорость снега",
     "snowfallSlow": "Медленно",
     "snowfallNormal": "Обычно",
-    "snowfallFast": "Быстро"
+    "snowfallFast": "Быстро",
+    "versionTypes": "Типы версий Minecraft",
+    "versionTypesHint": "Выберите версии, доступные при создании профиля.",
+    "versionRelease": "Стабильные версии",
+    "versionSnapshot": "Снапшоты",
+    "versionBeta": "Бета",
+    "versionAlpha": "Альфа",
+    "appearance": "Параметры внешнего вида",
+    "compactUi": "Компактный интерфейс",
+    "homeHero": "Показывать обложку главной страницы",
+    "homeNews": "Показывать новости на главной",
+    "snowfallCustom": "Настраиваемая",
+    "snowfallCustomSpeed": "Скорость снега (1–9999)"
+  },
+  "downloads": {
+    "title": "Загрузки",
+    "recent": "Последние загрузки",
+    "idle": "Нет активных загрузок.",
+    "empty": "Завершённых загрузок пока нет.",
+    "unknown": "Загрузка",
+    "done": "Готово",
+    "error": "Ошибка"
   },
   "log": {
     "title": "Журнал",

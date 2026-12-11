@@ -22,6 +22,11 @@ fn defaults() -> Value {
             "backgroundEnabled": true,
             "snowfallEnabled": true,
             "snowfallSpeed": "normal",
+            "snowfallCustomSpeed": 75,
+            "versionTypes": { "release": true, "snapshot": false, "old_beta": false, "old_alpha": false },
+            "compactUi": false,
+            "homeHeroEnabled": true,
+            "homeNewsEnabled": true,
             "backgroundPath": null,
             "discordPresenceEnabled": true
         },

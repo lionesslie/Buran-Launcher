@@ -558,6 +558,14 @@ pub async fn buran_invoke(
             let project_type = param_string(&params, "projectType").unwrap_or("resourcepack");
             modrinth::list_installed_content(&paths, instance_id, project_type).await
         }
+        "modrinth:toggleContent" => {
+            let params = arg(&args, 0);
+            let instance_id = param_string(&params, "instanceId").unwrap_or("");
+            let project_type = param_string(&params, "projectType").unwrap_or("resourcepack");
+            let filename = param_string(&params, "filename").unwrap_or("");
+            let enable = params.get("enable").and_then(Value::as_bool).unwrap_or(false);
+            modrinth::toggle_content(&paths, instance_id, project_type, filename, enable).map(|_| Value::Null)
+        }
         "modrinth:removeContent" => {
             let params = arg(&args, 0);
             let instance_id = param_string(&params, "instanceId").unwrap_or("");

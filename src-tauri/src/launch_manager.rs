@@ -456,7 +456,13 @@ async fn prepare_client(
         other => other,
     };
     let mut classpath: Vec<PathBuf> = Vec::new();
-    for (index, library) in libraries.iter().enumerate() {
+    let mut library_plans: Vec<(Option<PathBuf>, bool, Option<PathBuf>, Vec<String>)> = Vec::new();
+    let mut download_jobs: Vec<(String, PathBuf, Option<String>)> = Vec::new();
+    let mut download_destinations = std::collections::HashSet::new();
+
+    // Resolve every applicable artifact first, then fetch them concurrently. This avoids
+    // waiting for each library's network round-trip before starting the next one.
+    for library in &libraries {
         if !is_allowed(library.get("rules")) {
             continue;
         }
@@ -476,8 +482,10 @@ async fn prepare_client(
                 artifact.get("path").and_then(Value::as_str),
             ) {
                 let destination = library_dir.join(path);
-                let sha1 = artifact.get("sha1").and_then(Value::as_str);
-                ensure_download(url, &destination, sha1).await?;
+                let sha1 = artifact.get("sha1").and_then(Value::as_str).map(ToString::to_string);
+                if download_destinations.insert(destination.clone()) {
+                    download_jobs.push((url.to_string(), destination.clone(), sha1));
+                }
                 artifact_path = Some(destination);
             }
         } else if !name.is_empty() {
@@ -489,75 +497,86 @@ async fn prepare_client(
                 if !base_url.is_empty() {
                     let destination = library_dir.join(&path);
                     let url = format!("{}/{}", base_url.trim_end_matches('/'), path);
-                    ensure_download(&url, &destination, None).await?;
+                    if download_destinations.insert(destination.clone()) {
+                        download_jobs.push((url, destination.clone(), None));
+                    }
                     artifact_path = Some(destination);
                 }
             }
         }
 
-        if let Some(downloads) = library.get("downloads") {
-            if let Some(natives) = library.get("natives").and_then(Value::as_object) {
-                if let Some(classifier) = natives.get(current_os).and_then(Value::as_str) {
-                    let classifier = classifier.replace(
-                        "${arch}",
-                        if cfg!(target_pointer_width = "64") {
-                            "64"
-                        } else {
-                            "32"
-                        },
-                    );
-                    if let Some(native) = downloads
-                        .get("classifiers")
-                        .and_then(|classifiers| classifiers.get(&classifier))
-                    {
-                        let url = native.get("url").and_then(Value::as_str);
-                        let path = native.get("path").and_then(Value::as_str);
-                        if let (Some(url), Some(path)) = (url, path) {
-                            let destination = library_dir.join(path);
-                            let sha1 = native.get("sha1").and_then(Value::as_str);
-                            ensure_download(url, &destination, sha1).await?;
-                            let excludes = library
-                                .pointer("/extract/exclude")
-                                .and_then(Value::as_array)
-                                .map(|items| {
-                                    items
-                                        .iter()
-                                        .filter_map(Value::as_str)
-                                        .map(ToString::to_string)
-                                        .collect::<Vec<_>>()
-                                })
-                                .unwrap_or_default();
-                            extract_natives(&destination, &natives_extract_dir, &excludes)?;
-                        }
+        let mut native_path: Option<PathBuf> = None;
+        if let Some(classifier) = library
+            .get("natives")
+            .and_then(Value::as_object)
+            .and_then(|natives| natives.get(current_os))
+            .and_then(Value::as_str)
+        {
+            let classifier = classifier.replace(
+                "${arch}",
+                if cfg!(target_pointer_width = "64") { "64" } else { "32" },
+            );
+            if let Some(native) = library
+                .pointer("/downloads/classifiers")
+                .and_then(|classifiers| classifiers.get(&classifier))
+            {
+                if let (Some(url), Some(path)) = (
+                    native.get("url").and_then(Value::as_str),
+                    native.get("path").and_then(Value::as_str),
+                ) {
+                    let destination = library_dir.join(path);
+                    let sha1 = native.get("sha1").and_then(Value::as_str).map(ToString::to_string);
+                    if download_destinations.insert(destination.clone()) {
+                        download_jobs.push((url.to_string(), destination.clone(), sha1));
                     }
+                    native_path = Some(destination);
                 }
             }
         }
 
+        let excludes = library
+            .pointer("/extract/exclude")
+            .and_then(Value::as_array)
+            .map(|items| items.iter().filter_map(Value::as_str).map(ToString::to_string).collect())
+            .unwrap_or_default();
+        library_plans.push((artifact_path, native_artifact, native_path, excludes));
+    }
+
+    let total_downloads = download_jobs.len();
+    emit_status(
+        app,
+        instance_id,
+        json!({ "task": "libraries", "current": 0, "total": total_downloads }),
+    );
+    let mut completed_downloads = 0usize;
+    let downloads = futures_util::stream::iter(download_jobs.into_iter().map(|(url, destination, sha1)| async move {
+        ensure_download(&url, &destination, sha1.as_deref()).await
+    }))
+    .buffer_unordered(12);
+    futures_util::pin_mut!(downloads);
+    while let Some(result) = downloads.next().await {
+        result?;
+        completed_downloads += 1;
+        if completed_downloads % 8 == 0 || completed_downloads == total_downloads {
+            emit_status(
+                app,
+                instance_id,
+                json!({ "task": "libraries", "current": completed_downloads, "total": total_downloads }),
+            );
+        }
+    }
+
+    // Extraction remains ordered and local after all network work has completed.
+    for (artifact_path, native_artifact, native_path, excludes) in library_plans {
+        if let Some(destination) = native_path {
+            extract_natives(&destination, &natives_extract_dir, &excludes)?;
+        }
         if let Some(destination) = artifact_path {
             if native_artifact {
-                let excludes = library
-                    .pointer("/extract/exclude")
-                    .and_then(Value::as_array)
-                    .map(|items| {
-                        items
-                            .iter()
-                            .filter_map(Value::as_str)
-                            .map(ToString::to_string)
-                            .collect::<Vec<_>>()
-                    })
-                    .unwrap_or_default();
                 extract_natives(&destination, &natives_extract_dir, &excludes)?;
             } else {
                 classpath.push(destination);
             }
-        }
-        if index % 10 == 0 || index + 1 == libraries.len() {
-            emit_status(
-                app,
-                instance_id,
-                json!({ "task": "libraries", "current": index + 1, "total": libraries.len() }),
-            );
         }
     }
     classpath.push(client_jar.clone());

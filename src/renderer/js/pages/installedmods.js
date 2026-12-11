@@ -8,9 +8,10 @@ window.Pages.installedmods = {
   async render() {
     const el = document.getElementById('page-installedmods');
     const instances = await window.buran.instances.list();
+    this.selectedInstanceId = window.resolveSelectedProfile?.(instances, this.selectedInstanceId) || null;
 
     el.innerHTML = `
-      <h1 class="page-title">${t('installedMods.title')}</h1>
+      <div class="toolbar"><h1 class="page-title" style="margin:0;">${t('installedMods.title')}</h1><button class="btn secondary" id="im-back">${t('installedMods.backToStore')}</button></div>
       <div class="toolbar">
         <div class="toolbar-left">
           <input type="search" id="im-search" placeholder="${t('installedMods.searchPlaceholder')}" style="width:240px;" />
@@ -26,6 +27,7 @@ window.Pages.installedmods = {
       <div id="im-list"></div>
     `;
 
+    el.querySelector('#im-back').onclick = () => switchPage('modstore');
     const instanceSelect = el.querySelector('#im-instance');
     const checkBtn = el.querySelector('#im-check-updates');
     const searchInput = el.querySelector('#im-search');
@@ -51,7 +53,7 @@ window.Pages.installedmods = {
       }
     };
 
-    instanceSelect.onchange = load;
+    instanceSelect.onchange = () => { this.selectedInstanceId = instanceSelect.value || null; window.rememberSelectedProfile?.(this.selectedInstanceId); load(); };
     checkBtn.onclick = async () => {
       const list = document.getElementById('im-list');
       list.innerHTML = loadingHTML();

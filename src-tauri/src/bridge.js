@@ -117,6 +117,9 @@
       removeContent: function (instanceId, projectType, filename) {
         return invoke('modrinth:removeContent', { instanceId: instanceId, projectType: projectType, filename: filename });
       },
+      toggleContent: function (instanceId, projectType, filename, enable) {
+        return invoke('modrinth:toggleContent', { instanceId: instanceId, projectType: projectType, filename: filename, enable: enable });
+      },
       searchModpacks: function (params) { return invoke('modrinth:searchModpacks', params); },
       getModpackVersions: function (projectId) { return invoke('modrinth:getModpackVersions', projectId); },
       installModpackFromProject: function (projectId, versionId) {
