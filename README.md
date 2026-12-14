@@ -36,7 +36,7 @@ npm run build         # Platformun varsayılan paketleri
 
 ## Ortam Değişkenleri
 
-Varsayılan değerler kodda gömülüdür; `.env` yalnızca bunları geçersiz kılmak için kullanılır:
+Varsayılan değerler kodda gömülüdür `.env` yalnızca bunları geçersiz kılmak için kullanılır:
 
 - `DISCORD_CLIENT_ID`: Discord Rich Presence için uygulama kimliği (varsayılan: `1563197891261235302`).
 - `BURAN_GITHUB_REPO`: Güncelleme kontrolü için GitHub deposu; `kullanici/repo` veya tam GitHub URL'si kabul edilir (varsayılan: `lionesslie/BuranLauncher`).
