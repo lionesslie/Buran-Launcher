@@ -4,7 +4,7 @@ Backend'i tamamen Rust/Tauri v2 olan Minecraft launcher. Electron tabanlı eski 
 
 ## Gereksinimler
 
-- [Node.js](https://nodejs.org/) ve npm
+- [Node.js](https://nodejs.org/)
 - [Rust](https://www.rust-lang.org/tools/install)
 - Windows'ta WebView2 (Windows 10/11'de genellikle hazır)
 - Linux'ta Tauri sistem bağımlılıkları (`webkit2gtk-4.1`, `libappindicator3`, `librsvg2` vb.)
